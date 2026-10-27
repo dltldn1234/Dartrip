@@ -1,0 +1,28 @@
+name: Java CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      # setup-gradle은 Wrapper JAR 검증과 Gradle 캐시를 함께 제공한다.
+      - name: Validate Wrapper and set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Build and run JUnit tests
+        run: ./gradlew --no-daemon clean build

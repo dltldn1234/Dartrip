@@ -1,0 +1,21 @@
+.app-root {
+    -fx-background-color: #fafaf8;
+    -fx-padding: 48;
+    -fx-font-family: "System";
+}
+
+.introduction {
+    -fx-spacing: 16;
+}
+
+.app-title {
+    -fx-font-size: 64px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #202925;
+}
+
+.app-subtitle {
+    -fx-font-size: 20px;
+    -fx-text-fill: #68716b;
+    -fx-text-alignment: center;
+}

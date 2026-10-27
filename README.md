@@ -6,8 +6,9 @@
 해당 지역의 관광지·맛집·카페·놀거리를 추천하는 JavaFX 데스크톱 프로젝트입니다.
 Java의 캡슐화·상속·다형성을 실제 도메인에 적용하며 개발합니다.
 
-현재 **Phase 1: 초기 개발 환경 구성** 단계입니다. 기본 타이틀 화면만 제공하며
-지도, 다트 애니메이션, 지역 선정, 추천 데이터·알고리즘, 외부 API, DB는 아직 없습니다.
+현재 **Phase 2: 객체지향 모델 및 핵심 데이터 구조**를 구현했습니다. 화면은
+Phase 1의 기본 타이틀 화면을 유지합니다. 지도, 다트 애니메이션, 지역 선정,
+실제 추천 데이터·알고리즘, 외부 API, DB는 아직 없습니다.
 
 ## 기술 스택
 
@@ -65,9 +66,10 @@ IntelliJ가 만든 이전 예제로 Java 21 Gradle 빌드에서 제외되며 실
 ./gradlew test
 ```
 
-결과는 `build/reports/tests/test/index.html`에서 확인합니다. 초기 테스트는
-CSS가 런타임 classpath에 포함되고 읽을 수 있는지 검사합니다. 실제 GUI 렌더링은
-별도로 `run`하여 확인해야 합니다.
+결과는 `build/reports/tests/test/index.html`에서 확인합니다. 도메인 테스트는
+GUI나 외부망 없이 입력 검증, 목록 보호, 상속 및 다형성 동작을 검사합니다.
+기존 리소스 테스트는 CSS가 런타임 classpath에 포함되고 읽을 수 있는지 검사합니다.
+실제 GUI 렌더링은 별도로 `run`하여 확인해야 합니다.
 
 `.github/workflows/ci.yml`은 PR과 main push에서 Temurin 21을 설정하고 Wrapper
 JAR 검증, Gradle 캐시, `clean build`를 수행합니다. `build`에는 JUnit 테스트가
@@ -94,7 +96,7 @@ Dartrip/
     │   ├── java/com/dartrip/
     │   │   ├── MainApp.java
     │   │   ├── controller/
-    │   │   ├── model/
+    │   │   ├── model/                 # Region, Place와 네 장소 유형, 내부 검증 도구
     │   │   ├── service/
     │   │   ├── repository/
     │   │   └── util/
@@ -102,7 +104,12 @@ Dartrip/
     │       ├── images/
     │       ├── styles/application.css
     │       └── data/
-    └── test/java/com/dartrip/ApplicationResourceTest.java
+    └── test/java/com/dartrip/
+        ├── ApplicationResourceTest.java
+        └── model/
+            ├── RegionTest.java
+            ├── PlaceTest.java
+            └── PlacePolymorphismTest.java
 ```
 
 빈 예정 패키지와 리소스 디렉터리만 `.gitkeep`으로 유지합니다.
@@ -121,12 +128,77 @@ Dartrip/
 - 상태는 private으로 캡슐화하고 UI·비즈니스·데이터 접근 책임을 분리합니다.
   세부 설계·리뷰·검증 규칙은 [AGENTS.md](AGENTS.md)를 따릅니다.
 
-## Phase 2 구현 예정
+## Phase 2 도메인 모델
 
-- 대한민국 지도 화면 및 여행 지역 모델 `Region`
-- 다트 애니메이션과 `DartController`, 랜덤 지역 선정 `DartManager`
-- `Place`와 `TouristSpot`, `Restaurant`, `Cafe`, `ActivitySpot`의 객체지향 모델링
-- `RegionRepository`의 지역 데이터 관리
-- `RecommendationManager`의 추천 흐름과 결과 화면
+모든 모델은 `com.dartrip.model`에 있으며 JavaFX에 의존하지 않는 순수 Java 코드입니다.
 
-상세 데이터 계약과 구현 순서는 Phase 2 요구사항에서 확정합니다.
+| 클래스 | 책임 / 고유 정보 |
+| --- | --- |
+| `Region` | 지역명, 정규화 지도 좌표 `mapX`, `mapY`, `List<Place>` 관리 |
+| `Place` (추상) | 장소명·주소·설명과 `getRecommendationInfo()` 계약 |
+| `TouristSpot extends Place` | 관광지 유형 `attractionType` |
+| `Restaurant extends Place` | 대표 메뉴 `signatureMenu` |
+| `Cafe extends Place` | 카페 특징 `specialty` |
+| `ActivitySpot extends Place` | 체험 종류 `activityType` |
+| `ModelValidation` (패키지 내부) | 중복된 필수 문자열 검증 공유 |
+
+### 캡슐화: 유효한 상태를 객체가 보호
+
+필드는 모두 `private final`이며 필요한 getter만 제공합니다. setter는 없습니다.
+문자열은 null·빈 문자열·공백만 있는 값을 `IllegalArgumentException`으로 거부하고,
+양끝 공백은 `strip()`으로 제거합니다. 좌표는 양 끝을 포함한 `[0.0, 1.0]`의
+유한한 값만 허용하며 NaN·무한대도 거부합니다.
+
+`Region(String name, double mapX, double mapY)`는 빈 장소 목록으로 시작합니다.
+`addPlace(Place)`로만 장소를 추가하며 null은 거부합니다. 목록 참조가 final이어도
+내용은 추가할 수 있으므로 Region 자체는 불변 객체가 아닙니다. `getPlaces()`는
+`List.copyOf()`로 읽기 전용 스냅샷을 반환합니다. 외부에서 추가·삭제·교체할 수 없고,
+이후 지역에 장소를 추가해도 이전 스냅샷은 바뀌지 않습니다.
+
+### 상속: 장소의 공통점과 차이 분리
+
+네 장소 유형은 모두 Place의 일종이므로 `extends Place`를 사용합니다.
+각 생성자는 `super(name, address, description)`로 공통 정보를 초기화하고,
+자기 유형의 고유 정보만 추가로 관리합니다. Place는 추상 클래스이므로 직접
+생성할 수 없습니다. 각 하위 클래스는 `@Override`로 추천 정보 메서드를 구현하며,
+관광지 유형·대표 메뉴·카페 특징·체험 종류를 각각 반환합니다.
+
+### 다형성: 같은 호출, 실제 객체에 맞는 결과
+
+Region은 Place를 **포함**하는 관계이고, 네 장소 유형은 Place를 **상속**하는 관계입니다.
+`List<Place>`는 다양한 하위 객체를 함께 저장합니다. 호출하는 쪽이 구체적인 유형을
+분기하지 않아도 Java가 실제 객체의 `getRecommendationInfo()`를 호출합니다.
+
+```java
+// 가상의 테스트 데이터와 임시 좌표이며 실제 지도 매핑이 아닙니다.
+Region region = new Region("서울", 0.5, 0.5);
+region.addPlace(new TouristSpot("테스트 공원", "테스트 주소", "산책 공간", "공원"));
+region.addPlace(new Restaurant("테스트 식당", "테스트 주소", "식사 공간", "비빔밥"));
+region.addPlace(new Cafe("테스트 카페", "테스트 주소", "휴식 공간", "직접 볶은 커피"));
+region.addPlace(new ActivitySpot("테스트 체험장", "테스트 주소", "체험 공간", "도자기"));
+
+for (Place place : region.getPlaces()) {
+    System.out.println(place.getRecommendationInfo());
+}
+```
+
+위 예시에는 `com.dartrip.model`의 각 클래스 import가 필요합니다.
+`PlacePolymorphismTest`는 부모 타입으로 네 객체를 호출하고, Region에 함께 저장한
+뒤에도 각 유형의 고유한 추천 문자열이 반환되는지 검증합니다. `RegionTest`는
+좌표 경계·잘못된 좌표·목록 추가와 보호를, `PlaceTest`는 모든 장소 유형의 모든
+문자열 필드 검증·getter·추상 계약·필드 접근 제한을 검사합니다.
+
+```bash
+./gradlew clean build
+./gradlew test
+# 도메인 테스트만 실행
+./gradlew test --tests 'com.dartrip.model.*'
+```
+
+## Phase 3 준비 사항
+
+서울·부산·광주·여수·제주를 동일한 Region 구조로 표현할 수 있습니다.
+현재 운영용 지역·장소 데이터는 없으며 테스트에는 최소한의 가상 데이터만 사용합니다.
+실제 지도 이미지와 좌표계·좌표 매핑, 지역별 장소 데이터의 출처와 계약은 후속 단계에서
+확정해야 합니다. 지도 UI·다트 애니메이션·랜덤 선정·추천 알고리즘·API·DB는
+이번 단계에 포함하지 않으며, 구현 순서는 후속 요구사항을 확인한 뒤 결정합니다.

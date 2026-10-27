@@ -1,0 +1,22 @@
+package com.dartrip;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
+
+class ApplicationResourceTest {
+    @Test
+    void applicationStylesheetIsPackagedAndReadable() throws IOException {
+        // GUI를 시작하지 않고 배포 리소스 누락을 검출한다.
+        try (var stylesheet = MainApp.class.getResourceAsStream("/styles/application.css")) {
+            assertNotNull(stylesheet, "기본 화면 CSS가 런타임 classpath에 포함되어야 한다.");
+            String css = new String(stylesheet.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(css.contains(".app-root"));
+            assertTrue(css.contains(".app-title"));
+            assertTrue(css.contains(".app-subtitle"));
+        }
+    }
+}

@@ -28,3 +28,11 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Gradle / local tooling ###
+.gradle/
+build/
+.idea/
+*.iml
+.codex/
+.agents/

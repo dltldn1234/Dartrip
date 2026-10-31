@@ -1,21 +1,67 @@
 .app-root {
-    -fx-background-color: #fafaf8;
-    -fx-padding: 48;
+    -fx-background-color: #f7f8f5;
     -fx-font-family: "System";
 }
 
-.introduction {
-    -fx-spacing: 16;
-}
-
-.app-title {
-    -fx-font-size: 64px;
+.brand-label {
+    -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #202925;
+    -fx-letter-spacing: 3px;
+    -fx-text-fill: #25342e;
 }
 
-.app-subtitle {
-    -fx-font-size: 20px;
-    -fx-text-fill: #68716b;
-    -fx-text-alignment: center;
+.eyebrow-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: #79857d;
+}
+
+.result-title {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #25342e;
+}
+
+.result-subtitle {
+    -fx-font-size: 13px;
+    -fx-text-fill: #79857d;
+}
+
+.map-panel {
+    -fx-background-color: #eef2ed;
+    -fx-background-radius: 6px;
+    -fx-border-color: #e0e6df;
+    -fx-border-radius: 6px;
+}
+
+.region-label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #35453d;
+    -fx-background-color: rgba(255, 255, 255, 0.82);
+    -fx-padding: 2px 5px;
+    -fx-background-radius: 2px;
+}
+
+.throw-button {
+    -fx-background-color: #253b32;
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 13px 34px;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+}
+
+.throw-button:hover {
+    -fx-background-color: #365648;
+}
+
+.throw-button:pressed {
+    -fx-background-color: #172820;
+    -fx-translate-y: 1px;
+}
+
+.throw-button:disabled {
+    -fx-background-color: #8c9991;
+    -fx-opacity: 0.82;
 }

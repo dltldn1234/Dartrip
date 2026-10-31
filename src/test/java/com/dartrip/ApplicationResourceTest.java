@@ -15,8 +15,9 @@ class ApplicationResourceTest {
             assertNotNull(stylesheet, "기본 화면 CSS가 런타임 classpath에 포함되어야 한다.");
             String css = new String(stylesheet.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(css.contains(".app-root"));
-            assertTrue(css.contains(".app-title"));
-            assertTrue(css.contains(".app-subtitle"));
+            assertTrue(css.contains(".brand-label"));
+            assertTrue(css.contains(".result-title"));
+            assertTrue(css.contains(".throw-button"));
         }
     }
 }

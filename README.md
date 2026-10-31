@@ -6,9 +6,10 @@
 해당 지역의 관광지·맛집·카페·놀거리를 추천하는 JavaFX 데스크톱 프로젝트입니다.
 Java의 캡슐화·상속·다형성을 실제 도메인에 적용하며 개발합니다.
 
-현재 Phase 4 다트 인터랙션과 Phase 5 지역별 추천 화면을 구현했습니다. 지도 경계는 Natural Earth
-자료를 사용하며, 지역별 검증된 장소 데이터는 아직 확보되지 않아 추천 화면이 빈 상태를
-명시합니다. Phase 6 자동 코스 생성은 별도 변경에서 진행합니다.
+현재 Phase 4 다트 인터랙션과 Phase 5 지역별 추천 화면을 구현했습니다. 지도는 Natural Earth
+대한민국 경계 및 OSM 행정 중심 좌표를 사용합니다. 지역별 검증된 장소 데이터는 아직 확보되지
+않아 추천 화면이 빈 상태를 명시하며, 지도 출처·라이선스는 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를
+참조하세요. Phase 6 자동 코스 생성은 별도 변경에서 진행합니다.
 
 ## 기술 스택
 
@@ -201,14 +202,13 @@ for (Place place : region.getPlaces()) {
 
 ## Phase 4 지도·다트 구현 범위
 
-`RegionRepository`는 현재 서울·부산·광주·여수·제주를 제공하며, `DartManager`는
+`RegionRepository`는 서울·부산·광주·여수·제주를 제공하며, `DartManager`는
 주입 가능한 `RandomGenerator`로 지역 객체를 선택하고 직전 지역을 제외합니다.
-`MapCoordinateConverter`는 normalized 좌표를 비율 보존 bounds로 옮깁니다.
-`MapView`는 JavaFX 벡터 개략도와 지역 마커를 렌더링하고 `DartController`가
-비행·충돌·당첨 공개 상태를 관리합니다. 다트는 바늘 끝을 원점으로 둔 Shape 그룹이며,
-비행 경로의 순수 계산은 `DartFlightPath`에서 테스트합니다.
+`MapCoordinateConverter`는 정규화 좌표를 비율 보존 bounds로 옮깁니다.
+`MapView`는 Natural Earth 10m Admin-0 Countries v5.1.2에서 추출·단순화한 대한민국 경계를
+JavaFX `SVGPath`로 렌더링합니다. `KoreaMapProjection`은 경계 extent와 위도 보정 비율을
+제공하고, 지역 마커는 OSM Nominatim 행정 중심 좌표를 사용합니다. 라이선스·변환 절차는
+[MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)에 기록했습니다.
 
-지도 경계와 정규화 좌표는 상호작용 시연을 위한 개략 배치입니다. 실제 지리 경계의
-정확한 좌표나 실측 위치를 보증하지 않으며, Phase 5 이전에 라이선스가 확인된 지도
-자료와 공식 좌표를 적용해야 합니다. 외부 관광지 데이터·추천 알고리즘·API·DB는
-아직 구현하지 않았습니다.
+이 지도는 도로·경로·관광지 위치를 제공하지 않으며 국가 경계와 도시 중심 위치가 일반화되어
+있습니다. 장소 데이터·외부 API·DB는 검증된 출처와 데이터가 확보될 때까지 빈 상태로 둡니다.

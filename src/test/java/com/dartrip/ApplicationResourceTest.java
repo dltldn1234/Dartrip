@@ -16,7 +16,9 @@ class ApplicationResourceTest {
             String css = new String(stylesheet.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(css.contains(".result-subtitle"));
             assertTrue(css.contains(".recommendation-scroll"));
+            assertTrue(css.contains(".section-title"));
             assertTrue(css.contains(".place-card"));
+            assertTrue(css.contains(".map-attribution"));
             assertTrue(css.contains(".brand-label"));
             assertTrue(css.contains(".result-title"));
             assertTrue(css.contains(".throw-button"));

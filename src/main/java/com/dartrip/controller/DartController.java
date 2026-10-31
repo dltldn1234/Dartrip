@@ -91,6 +91,9 @@ public final class DartController extends BorderPane {
             return;
         }
         stopAnimations();
+        mapView.setVisible(true);
+        mapView.setManaged(true);
+        setCenter(mapView);
         state = DartState.PREPARING;
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
@@ -193,8 +196,9 @@ public final class DartController extends BorderPane {
         scrollPane.setFitToWidth(true);
         scrollPane.getStyleClass().add("recommendation-scroll");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
-        recommendationPanel = new VBox(14,
-                new Label(selectedRegion.getName() + " 추천 장소"), filters, scrollPane);
+        Label sectionTitle = new Label(selectedRegion.getName() + " 추천 장소");
+        sectionTitle.getStyleClass().add("section-title");
+        recommendationPanel = new VBox(14, sectionTitle, filters, scrollPane);
         recommendationPanel.setPadding(new Insets(18, 28, 24, 28));
         setCenter(recommendationPanel);
 

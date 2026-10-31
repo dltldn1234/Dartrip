@@ -4,6 +4,7 @@ import com.dartrip.component.MapView;
 import com.dartrip.model.Region;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.service.DartManager;
+import com.dartrip.util.DartFlightPath;
 import com.dartrip.util.MapCoordinateConverter.Point;
 import java.util.List;
 import javafx.animation.Interpolator;
@@ -117,21 +118,14 @@ public final class DartController extends BorderPane {
             double progress = Math.min(1.0, Math.max(0.0, rawProgress));
             double eased = Interpolator.EASE_IN.interpolate(0.0, 1.0, progress);
             Point target = mapView.targetFor(selectedRegion);
-            double arc = Math.sin(Math.PI * eased) * Math.min(75, mapView.getHeight() * 0.12);
-            double x = origin.x() + (target.x() - origin.x()) * eased;
-            double y = origin.y() + (target.y() - origin.y()) * eased - arc;
-            double nextProgress = Math.min(1.0, eased + 0.01);
-            double nextX = origin.x() + (target.x() - origin.x()) * nextProgress;
-            double nextY = origin.y() + (target.y() - origin.y()) * nextProgress
-                    - Math.sin(Math.PI * nextProgress) * Math.min(75, mapView.getHeight() * 0.12);
-            double angle = Math.toDegrees(Math.atan2(nextY - y, nextX - x)) - 180;
-            double scale = 0.68 + 0.32 * eased;
-            dart.setScaleX(scale);
-            dart.setScaleY(scale);
-            mapView.positionDart(dart, x, y, angle);
+            double arcHeight = Math.min(75, mapView.getHeight() * 0.12);
+            DartFlightPath.Pose pose = DartFlightPath.at(origin, target, eased, arcHeight);
+            dart.setScaleX(pose.scale());
+            dart.setScaleY(pose.scale());
+            mapView.positionDart(dart, pose.tip().x(), pose.tip().y(), pose.angleDegrees());
             if (progress >= 1.0) {
                 flightTimeline.stop();
-                mapView.positionDart(dart, target.x(), target.y(), angle);
+                mapView.positionDart(dart, target.x(), target.y(), pose.angleDegrees());
                 beginImpact(target, dart);
             }
         }));

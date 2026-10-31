@@ -3,11 +3,15 @@ package com.dartrip.component;
 import com.dartrip.controller.DartView;
 import com.dartrip.model.Region;
 import com.dartrip.repository.RegionRepository;
+import com.dartrip.util.KoreaMapProjection;
 import com.dartrip.util.MapCoordinateConverter;
 import com.dartrip.util.MapCoordinateConverter.MapBounds;
 import com.dartrip.util.MapCoordinateConverter.Point;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import javafx.beans.property.DoubleProperty;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -15,27 +19,33 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Polygon;
+import javafx.scene.shape.FillRule;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.transform.Scale;
 
 /** Responsive vector map panel and region markers. */
 public final class MapView extends Pane {
-    private static final double MAP_ASPECT = 0.78;
-    private static final double[] OUTLINE = {
-        0.30, 0.02, 0.55, 0.08, 0.76, 0.20, 0.71, 0.34, 0.89, 0.48,
-        0.79, 0.63, 0.70, 0.70, 0.62, 0.86, 0.50, 0.96, 0.39, 0.82,
-        0.28, 0.72, 0.16, 0.63, 0.23, 0.48, 0.13, 0.36, 0.25, 0.22
-    };
+    private static final double MAP_PADDING = 16;
+    private static final double MAP_PATH_UNITS = 1000;
     private final Map<String, Group> markers = new HashMap<>();
-    private final Polygon mapShape = new Polygon();
+    private final SVGPath mapShape = new SVGPath();
+    private final Label attribution = new Label("© OpenStreetMap contributors · Natural Earth");
     private final Circle impact = new Circle(20, Color.TRANSPARENT);
     private final Group dartLayer = new Group();
     private MapBounds mapBounds;
+    private double mapOriginX;
+    private double mapOriginY;
 
     public MapView() {
         getStyleClass().add("map-panel");
+        mapShape.setContent(loadMapPath());
+        mapShape.setFillRule(FillRule.EVEN_ODD);
         mapShape.setFill(Color.web("#e9eee8"));
-        mapShape.setStroke(Color.web("#c8d4cc"));
-        mapShape.setStrokeWidth(1.2);
+        mapShape.setStroke(Color.web("#a6b8ad"));
+        mapShape.setStrokeWidth(2.0);
+        mapShape.setMouseTransparent(true);
+        attribution.getStyleClass().add("map-attribution");
+        attribution.setMouseTransparent(true);
         impact.setStroke(Color.web("#e45c42"));
         impact.setStrokeWidth(2.0);
         impact.setMouseTransparent(true);
@@ -45,8 +55,19 @@ public final class MapView extends Pane {
             markers.put(region.getName(), marker);
             getChildren().add(marker);
         }
+        getChildren().add(attribution);
         widthProperty().addListener((observable, oldValue, newValue) -> layoutMap());
         heightProperty().addListener((observable, oldValue, newValue) -> layoutMap());
+    }
+
+    private static String loadMapPath() {
+        try (var input = Objects.requireNonNull(
+                MapView.class.getResourceAsStream("/images/south-korea.svgpath"),
+                "Required South Korea map data is missing.")) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not read South Korea map data.", exception);
+        }
     }
 
     private Group createMarker(Region region) {
@@ -67,8 +88,7 @@ public final class MapView extends Pane {
             layoutMap();
         }
         Point point = MapCoordinateConverter.toScreen(region.getMapX(), region.getMapY(), mapBounds);
-        return new Point(point.x() + (getWidth() - mapBounds.width()) / 2,
-                point.y() + (getHeight() - mapBounds.height()) / 2);
+        return new Point(mapOriginX + point.x(), mapOriginY + point.y());
     }
 
     public Point launchPoint() {
@@ -128,21 +148,25 @@ public final class MapView extends Pane {
     }
 
     private void layoutMap() {
-        double width = Math.max(1, getWidth() - 32);
-        double height = Math.max(1, getHeight() - 32);
-        mapBounds = MapCoordinateConverter.fit(width, height, MAP_ASPECT, 1);
-        double originX = (getWidth() - mapBounds.width()) / 2;
-        double originY = (getHeight() - mapBounds.height()) / 2;
-        mapShape.getPoints().clear();
-        for (int i = 0; i < OUTLINE.length; i += 2) {
-            mapShape.getPoints().add(originX + OUTLINE[i] * mapBounds.width());
-            mapShape.getPoints().add(originY + OUTLINE[i + 1] * mapBounds.height());
-        }
+        double viewportWidth = Math.max(1, getWidth() - MAP_PADDING * 2);
+        double viewportHeight = Math.max(1, getHeight() - MAP_PADDING * 2);
+        MapBounds fitted = MapCoordinateConverter.fit(
+                viewportWidth, viewportHeight, KoreaMapProjection.aspectRatio(), 1);
+        mapBounds = new MapBounds(0, 0, fitted.width(), fitted.height());
+        mapOriginX = MAP_PADDING + fitted.x();
+        mapOriginY = MAP_PADDING + fitted.y();
+        mapShape.setLayoutX(mapOriginX);
+        mapShape.setLayoutY(mapOriginY);
+        mapShape.getTransforms().setAll(new Scale(
+                mapBounds.width() / MAP_PATH_UNITS,
+                mapBounds.height() / MAP_PATH_UNITS, 0, 0));
         markers.values().forEach(marker -> {
             Region region = (Region) marker.getUserData();
             Point point = MapCoordinateConverter.toScreen(region.getMapX(), region.getMapY(), mapBounds);
-            marker.setLayoutX(originX + point.x());
-            marker.setLayoutY(originY + point.y());
+            marker.setLayoutX(mapOriginX + point.x());
+            marker.setLayoutY(mapOriginY + point.y());
         });
+        attribution.setLayoutX(Math.max(MAP_PADDING, getWidth() - 310));
+        attribution.setLayoutY(Math.max(MAP_PADDING, getHeight() - 32));
     }
 }

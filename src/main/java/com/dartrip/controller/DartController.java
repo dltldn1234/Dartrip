@@ -4,10 +4,7 @@ import com.dartrip.component.MapView;
 import com.dartrip.model.Region;
 import com.dartrip.model.Place;
 import com.dartrip.model.TravelStyle;
-import com.dartrip.model.CourseDuration;
-import com.dartrip.model.TravelPreference;
 import com.dartrip.service.RecommendationManager;
-import com.dartrip.service.TravelCourseManager;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.service.DartManager;
 import com.dartrip.util.DartFlightPath;
@@ -20,9 +17,12 @@ import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -34,8 +34,6 @@ public final class DartController extends BorderPane {
     private final Button throwButton = new Button("다트 던지기");
     private final RecommendationManager recommendationManager;
     private VBox recommendationPanel;
-    private VBox headingView;
-    private HBox actionView;
     private final Label resultTitle = new Label("오늘의 여행지를 정해볼까요?");
     private final Label resultSubtitle = new Label("다트를 던져 지도의 목적지를 확인하세요.");
     private DartState state = DartState.IDLE;
@@ -64,7 +62,6 @@ public final class DartController extends BorderPane {
         VBox heading = new VBox(8, brand, eyebrow, resultTitle, resultSubtitle);
         heading.setAlignment(Pos.CENTER_LEFT);
         heading.setPadding(new Insets(20, 28, 12, 28));
-        headingView = heading;
         setTop(heading);
 
         mapView.setMinSize(280, 260);
@@ -76,7 +73,6 @@ public final class DartController extends BorderPane {
         HBox actions = new HBox(throwButton);
         actions.setAlignment(Pos.CENTER);
         actions.setPadding(new Insets(16, 24, 28, 24));
-        actionView = actions;
         setBottom(actions);
         setPadding(new Insets(8));
         getStyleClass().add("app-root");
@@ -173,27 +169,35 @@ public final class DartController extends BorderPane {
     private void revealResult() {
         state = DartState.RESULT;
         resultTitle.setText("오늘의 여행지는 " + selectedRegion.getName() + "!");
-        resultSubtitle.setText("장소 데이터는 아직 제공되지 않습니다.");
-        recommendationPanel = new VBox(10);
-        recommendationPanel.setPadding(new Insets(18));
-        List<Place> places = recommendationManager.recommend(selectedRegion, TravelStyle.RANDOM);
-        if (places.isEmpty()) {
-            recommendationPanel.getChildren().add(new Label("이 지역의 검증된 장소 데이터가 없습니다."));
-        } else {
-            places.forEach(place -> {
-                VBox card = new VBox(5, new Label(place.getName()), new Label(place.getDescription()),
-                        new Label(place.getRecommendationInfo()), new Label("주소: " + place.getAddress()));
-                card.getStyleClass().add("place-card");
-                recommendationPanel.getChildren().add(card);
-            });
-        }
-        Button makeCourse = new Button("여행 코스 만들기");
-        makeCourse.setOnAction(event -> showCourseForm());
-        recommendationPanel.getChildren().add(makeCourse);
-        mapView.setVisible(false);
-        mapView.setManaged(false);
+        resultSubtitle.setText("여행 스타일과 장소 유형을 선택해 추천을 살펴보세요.");
+
+        ComboBox<RecommendationManager.Category> categoryPicker = new ComboBox<>();
+        categoryPicker.getItems().setAll(RecommendationManager.Category.values());
+        categoryPicker.setValue(RecommendationManager.Category.ALL);
+        ComboBox<TravelStyle> stylePicker = new ComboBox<>();
+        stylePicker.getItems().setAll(TravelStyle.values());
+        stylePicker.setValue(TravelStyle.RANDOM);
+        HBox filters = new HBox(10, new Label("장소 유형"), categoryPicker,
+                new Label("여행 스타일"), stylePicker);
+        filters.setAlignment(Pos.CENTER_LEFT);
+
+        VBox cards = new VBox(12);
+        cards.getStyleClass().add("recommendation-list");
+        refreshRecommendationCards(cards, categoryPicker.getValue(), stylePicker.getValue());
+        categoryPicker.valueProperty().addListener((observable, oldValue, newValue) ->
+                refreshRecommendationCards(cards, newValue, stylePicker.getValue()));
+        stylePicker.valueProperty().addListener((observable, oldValue, newValue) ->
+                refreshRecommendationCards(cards, categoryPicker.getValue(), newValue));
+
+        ScrollPane scrollPane = new ScrollPane(cards);
+        scrollPane.setFitToWidth(true);
+        scrollPane.getStyleClass().add("recommendation-scroll");
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        recommendationPanel = new VBox(14,
+                new Label(selectedRegion.getName() + " 추천 장소"), filters, scrollPane);
+        recommendationPanel.setPadding(new Insets(18, 28, 24, 28));
         setCenter(recommendationPanel);
-        state = DartState.RESULT;
+
         resultTitle.setOpacity(0);
         resultSubtitle.setOpacity(0);
         resultTitle.setTranslateY(8);
@@ -215,29 +219,26 @@ public final class DartController extends BorderPane {
         reveal.play();
     }
 
-    private void showCourseForm() {
-        javafx.scene.control.ComboBox<CourseDuration> duration = new javafx.scene.control.ComboBox<>();
-        duration.getItems().setAll(CourseDuration.values()); duration.setValue(CourseDuration.DAY_TRIP);
-        javafx.scene.control.ComboBox<TravelStyle> style = new javafx.scene.control.ComboBox<>();
-        style.getItems().setAll(TravelStyle.values()); style.setValue(TravelStyle.RANDOM);
-        Label budget = new Label("예산·인원: 참고용 (수용 여부 및 가격 데이터 없음)");
-        Button generate = new Button("코스 생성");
-        VBox form = new VBox(12, new Label(selectedRegion.getName() + " 여행 조건"), duration, style, budget, generate);
-        form.setPadding(new Insets(24));
-        generate.setOnAction(event -> {
-            TravelPreference preference = new TravelPreference(style.getValue(), duration.getValue(),
-                    TravelPreference.BudgetLevel.MODERATE, TravelPreference.PartySize.SOLO);
-            var course = new TravelCourseManager(recommendationManager).generate(selectedRegion, preference);
-            VBox result = new VBox(12, new Label(course.description()));
-            if (course.courseStops().isEmpty()) result.getChildren().add(new Label("코스를 만들 장소 데이터가 없습니다."));
-            course.courseStops().forEach(stop -> result.getChildren().add(new VBox(5,
-                    new Label(stop.timeSlot() + " — " + stop.place().getName()),
-                    new Label(stop.place().getRecommendationInfo()), new Label("체류 시간: " + stop.suggestedDuration()))));
-            Button again = new Button("다시 생성"); again.setOnAction(e -> showCourseForm());
-            Button back = new Button("추천으로 돌아가기"); back.setOnAction(e -> setCenter(recommendationPanel));
-            result.getChildren().addAll(again, back); result.setPadding(new Insets(24)); setCenter(result);
+    private void refreshRecommendationCards(VBox cards,
+            RecommendationManager.Category category, TravelStyle style) {
+        cards.getChildren().clear();
+        List<Place> places = recommendationManager.recommend(selectedRegion, category, style, 30);
+        if (places.isEmpty()) {
+            Label emptyState = new Label("조건에 맞는 검증된 장소 정보가 아직 없습니다.");
+            emptyState.getStyleClass().add("empty-state");
+            cards.getChildren().add(emptyState);
+            return;
+        }
+        places.forEach(place -> {
+            Label placeName = new Label(place.getName());
+            placeName.getStyleClass().add("place-title");
+            VBox card = new VBox(6, placeName,
+                    new Label(place.getRecommendationInfo()),
+                    new Label(place.getDescription()),
+                    new Label("주소: " + place.getAddress()));
+            card.getStyleClass().add("place-card");
+            cards.getChildren().add(card);
         });
-        setCenter(form);
     }
 
     private void stopAnimations() {

@@ -65,3 +65,37 @@
     -fx-background-color: #8c9991;
     -fx-opacity: 0.82;
 }
+
+.recommendation-list {
+    -fx-padding: 4px;
+}
+
+.recommendation-scroll,
+.recommendation-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.place-card {
+    -fx-background-color: white;
+    -fx-border-color: #e0e6df;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 14px;
+}
+
+.place-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #25342e;
+}
+
+.empty-state {
+    -fx-padding: 24px;
+    -fx-text-fill: #79857d;
+    -fx-font-size: 14px;
+}
+
+.place-card .label {
+    -fx-text-fill: #35453d;
+    -fx-wrap-text: true;
+}

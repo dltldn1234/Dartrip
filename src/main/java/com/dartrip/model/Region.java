@@ -7,14 +7,21 @@ import java.util.List;
 public final class Region {
     private static final double MIN_COORDINATE = 0.0;
     private static final double MAX_COORDINATE = 1.0;
+    private static final char NAME_SEPARATOR = ' ';
 
     private final String name;
+    private final String code;
     private final double mapX;
     private final double mapY;
     private final List<Place> places;
 
     public Region(String name, double mapX, double mapY) {
+        this(name, name, mapX, mapY);
+    }
+
+    public Region(String name, String code, double mapX, double mapY) {
         this.name = ModelValidation.requireText(name, "name");
+        this.code = ModelValidation.requireText(code, "code");
         this.mapX = requireCoordinate(mapX, "mapX");
         this.mapY = requireCoordinate(mapY, "mapY");
         this.places = new ArrayList<>();
@@ -22,6 +29,22 @@ public final class Region {
 
     public String getName() {
         return name;
+    }
+
+    /** 행정 경로의 마지막 단위(읍·면·동). 예: "경기도 고양시일산서구 가좌동" → "가좌동". */
+    public String getLocalName() {
+        int split = name.lastIndexOf(NAME_SEPARATOR);
+        return split < 0 ? name : name.substring(split + 1);
+    }
+
+    /** 읍·면·동을 뺀 상위 행정 경로. 단일 이름이면 빈 문자열이다. */
+    public String getParentName() {
+        int split = name.lastIndexOf(NAME_SEPARATOR);
+        return split < 0 ? "" : name.substring(0, split);
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public double getMapX() {

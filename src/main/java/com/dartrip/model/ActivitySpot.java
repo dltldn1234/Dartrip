@@ -13,6 +13,16 @@ public final class ActivitySpot extends Place {
     }
 
     @Override
+    public String getCategoryLabel() {
+        return "놀거리";
+    }
+
+    @Override
+    public String getDetail() {
+        return activityType;
+    }
+
+    @Override
     public String getRecommendationInfo() {
         return "놀거리: " + getName() + " | 체험 종류: " + activityType;
     }

@@ -1,67 +1,279 @@
+/* ---------- 기본 ---------- */
 .app-root {
-    -fx-background-color: #f7f8f5;
+    -fx-background-color: linear-gradient(to bottom, #f6f4ee 0%, #efece4 100%);
     -fx-font-family: "System";
 }
 
 .brand-label {
-    -fx-font-size: 14px;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
-    -fx-letter-spacing: 3px;
-    -fx-text-fill: #25342e;
+    -fx-text-fill: #1d2b27;
 }
 
 .eyebrow-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #7d857f;
+}
+
+.dataset-chip {
+    -fx-font-size: 11px;
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: rgba(255, 255, 255, 0.7);
+    -fx-background-radius: 999px;
+    -fx-border-color: #e3e5df;
+    -fx-border-radius: 999px;
+    -fx-padding: 5px 12px;
+}
+
+/* ---------- 지도 패널 (벽에 걸린 웹 지도) ---------- */
+.map-panel {
+    -fx-background-color: radial-gradient(center 50% 45%, radius 75%, #e4f0f4 0%, #cfe0e8 70%, #bfd3dd 100%);
+    -fx-background-radius: 18px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.16), 24, 0, 0, 8);
+}
+
+.map-loading-notice {
+    -fx-background-color: rgba(255, 255, 255, 0.94);
+    -fx-background-radius: 999px;
+    -fx-text-fill: #4d5e57;
+    -fx-padding: 10px 16px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.14), 10, 0, 0, 3);
+}
+
+.impact-ring {
+    -fx-stroke: #f0603f;
+    -fx-stroke-width: 2.5px;
+}
+
+/* ---------- 사이드 패널 ---------- */
+.side-panel {
+    -fx-background-color: transparent;
+}
+
+.result-card,
+.placeholder-card {
+    -fx-background-color: white;
+    -fx-background-radius: 18px;
+    -fx-padding: 22px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.10), 20, 0, 0, 6);
+}
+
+.status-chip {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: #eef0ec;
+    -fx-background-radius: 999px;
+    -fx-padding: 4px 10px;
+}
+
+.status-chip.status-active {
+    -fx-text-fill: #9a5a00;
+    -fx-background-color: #fff1d6;
+}
+
+.status-chip.status-hit {
+    -fx-text-fill: #b8341a;
+    -fx-background-color: #ffe5dd;
+}
+
+.result-eyebrow {
     -fx-font-size: 12px;
-    -fx-text-fill: #79857d;
+    -fx-font-weight: bold;
+    -fx-text-fill: #8a938e;
 }
 
 .result-title {
-    -fx-font-size: 26px;
+    -fx-font-size: 24px;
     -fx-font-weight: bold;
-    -fx-text-fill: #25342e;
+    -fx-text-fill: #1d2b27;
 }
 
 .result-subtitle {
     -fx-font-size: 13px;
-    -fx-text-fill: #79857d;
-}
-
-.map-panel {
-    -fx-background-color: #eef2ed;
-    -fx-background-radius: 6px;
-    -fx-border-color: #e0e6df;
-    -fx-border-radius: 6px;
-}
-
-.region-label {
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #35453d;
-    -fx-background-color: rgba(255, 255, 255, 0.82);
-    -fx-padding: 2px 5px;
-    -fx-background-radius: 2px;
+    -fx-text-fill: #6f7a75;
+    -fx-line-spacing: 2px;
 }
 
 .throw-button {
-    -fx-background-color: #253b32;
+    -fx-background-color: linear-gradient(to bottom, #f26a49, #e0482a);
     -fx-text-fill: white;
-    -fx-font-size: 14px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
-    -fx-padding: 13px 34px;
-    -fx-background-radius: 4px;
+    -fx-padding: 14px 24px;
+    -fx-background-radius: 14px;
     -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(224, 72, 42, 0.35), 14, 0, 0, 5);
 }
 
 .throw-button:hover {
-    -fx-background-color: #365648;
+    -fx-background-color: linear-gradient(to bottom, #f57a5b, #e65435);
 }
 
 .throw-button:pressed {
-    -fx-background-color: #172820;
+    -fx-background-color: #c93d22;
     -fx-translate-y: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(224, 72, 42, 0.25), 6, 0, 0, 2);
 }
 
 .throw-button:disabled {
-    -fx-background-color: #8c9991;
-    -fx-opacity: 0.82;
+    -fx-background-color: #c9cfcb;
+    -fx-effect: null;
+    -fx-opacity: 1;
+}
+
+.placeholder-text {
+    -fx-font-size: 13px;
+    -fx-text-fill: #5f6b66;
+    -fx-line-spacing: 3px;
+}
+
+.guide-heading {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1d2b27;
+}
+
+.guide-number {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #e0482a;
+    -fx-background-color: #ffe9e2;
+    -fx-background-radius: 999px;
+    -fx-alignment: center;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-pref-width: 22px;
+    -fx-pref-height: 22px;
+}
+
+/* ---------- 추천 ---------- */
+.section-title {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1d2b27;
+}
+
+.count-chip {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: #e8ebe6;
+    -fx-background-radius: 999px;
+    -fx-padding: 2px 8px;
+}
+
+.field-label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7d857f;
+}
+
+.combo-box {
+    -fx-background-color: white;
+    -fx-border-color: #dfe3dd;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-padding: 2px 4px;
+}
+
+.combo-box:hover,
+.combo-box:focused {
+    -fx-border-color: #f0603f;
+}
+
+.recommendation-list {
+    -fx-padding: 4px 6px 12px 2px;
+}
+
+.recommendation-scroll,
+.recommendation-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.place-card {
+    -fx-background-color: white;
+    -fx-background-radius: 14px;
+    -fx-padding: 16px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.08), 12, 0, 0, 3);
+}
+
+.place-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.16), 18, 0, 0, 6);
+}
+
+.place-card .label {
+    -fx-text-fill: #3a4843;
+    -fx-wrap-text: true;
+}
+
+.place-card .place-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1d2b27;
+}
+
+.place-card .place-meta {
+    -fx-font-size: 12px;
+    -fx-text-fill: #6f7a75;
+}
+
+.place-card .place-description {
+    -fx-font-size: 12px;
+    -fx-text-fill: #4d5e57;
+}
+
+/* 장소 유형 배지: 유형마다 다른 색으로 한눈에 구분한다. */
+.place-card .category-badge {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 999px;
+    -fx-padding: 2px 8px;
+    -fx-wrap-text: false;
+}
+
+.place-card .category-badge.badge-tourist {
+    -fx-text-fill: #1f6f5c;
+    -fx-background-color: #ddf3ec;
+}
+
+.place-card .category-badge.badge-restaurant {
+    -fx-text-fill: #b8341a;
+    -fx-background-color: #ffe5dd;
+}
+
+.place-card .category-badge.badge-cafe {
+    -fx-text-fill: #8a5a17;
+    -fx-background-color: #f8ecd8;
+}
+
+.place-card .category-badge.badge-activity {
+    -fx-text-fill: #3d55a8;
+    -fx-background-color: #e3e9fb;
+}
+
+.place-card .category-badge.badge-default {
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: #eef0ec;
+}
+
+.place-card .place-address {
+    -fx-font-size: 11px;
+    -fx-text-fill: #8a938e;
+}
+
+.empty-state {
+    -fx-padding: 20px;
+    -fx-text-fill: #7d857f;
+    -fx-font-size: 13px;
+    -fx-background-color: rgba(255, 255, 255, 0.6);
+    -fx-background-radius: 14px;
+    -fx-line-spacing: 3px;
+}
+
+.map-attribution {
+    -fx-font-size: 10px;
+    -fx-text-fill: #7d857f;
 }

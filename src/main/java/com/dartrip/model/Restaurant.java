@@ -13,6 +13,16 @@ public final class Restaurant extends Place {
     }
 
     @Override
+    public String getCategoryLabel() {
+        return "맛집";
+    }
+
+    @Override
+    public String getDetail() {
+        return signatureMenu;
+    }
+
+    @Override
     public String getRecommendationInfo() {
         return "맛집: " + getName() + " | 대표 메뉴: " + signatureMenu;
     }

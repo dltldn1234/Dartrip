@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.random.RandomGenerator;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -57,15 +58,18 @@ public final class MapView extends Pane {
     private static final double SHAKE_HORIZONTAL_RATIO = 0.5;
     private static final int SHAKE_STEPS = 6;
     private static final Duration SHAKE_STEP = Duration.millis(32);
-    /** map.html의 resetCountryView 애니메이션 시간(0.7초)보다 약간 길게 기다린다. */
-    private static final Duration RESET_VIEW_DURATION = Duration.millis(780);
+    /** map.html resetCountryView의 장면 전환(0.18초 페이드아웃 + 0.18초 페이드인)보다 약간 길게 기다린다. */
+    private static final Duration RESET_VIEW_DURATION = Duration.millis(420);
 
     private final WebView webView = new WebView();
     private final WebEngine webEngine = webView.getEngine();
     private final Circle firstRing = createRing();
     private final Circle secondRing = createRing();
     private final Group effectLayer = new Group(firstRing, secondRing);
+    private final Group confettiLayer = new Group();
     private final Group dartLayer = new Group();
+    private final RandomGenerator confettiRandom = RandomGenerator.getDefault();
+    private Animation confetti;
     private final Label loadingNotice = new Label("전국 지도를 불러오는 중...");
     private final Rectangle clip = new Rectangle();
     private boolean mapReady;
@@ -78,10 +82,11 @@ public final class MapView extends Pane {
         webEngine.setUserAgent(APPLICATION_USER_AGENT);
         webView.setContextMenuEnabled(false);
         effectLayer.setMouseTransparent(true);
+        confettiLayer.setMouseTransparent(true);
         dartLayer.setMouseTransparent(true);
         loadingNotice.setMouseTransparent(true);
         loadingNotice.getStyleClass().add("map-loading-notice");
-        getChildren().addAll(webView, effectLayer, dartLayer, loadingNotice);
+        getChildren().addAll(webView, effectLayer, confettiLayer, dartLayer, loadingNotice);
 
         clip.setArcWidth(CORNER_RADIUS * 2);
         clip.setArcHeight(CORNER_RADIUS * 2);
@@ -196,6 +201,11 @@ public final class MapView extends Pane {
 
     public void clearDart() {
         dartLayer.getChildren().clear();
+        if (confetti != null) {
+            confetti.stop();
+            confetti = null;
+        }
+        confettiLayer.getChildren().clear();
         firstRing.setOpacity(0);
         secondRing.setOpacity(0);
         shakeTargets().forEach(node -> {
@@ -210,6 +220,16 @@ public final class MapView extends Pane {
                 ringAnimation(firstRing, target, Duration.ZERO),
                 ringAnimation(secondRing, target, SECOND_RING_DELAY),
                 shakeAnimation());
+    }
+
+    /** 꽂힌 지점에서 색종이를 터뜨린다. 착탄 애니메이션과 별개로 바로 재생된다. */
+    public void celebrate(Point target) {
+        if (confetti != null) {
+            confetti.stop();
+        }
+        confettiLayer.getChildren().clear();
+        confetti = ConfettiBurst.create(confettiLayer, target, confettiRandom);
+        confetti.play();
     }
 
     private Animation ringAnimation(Circle ring, Point target, Duration delay) {

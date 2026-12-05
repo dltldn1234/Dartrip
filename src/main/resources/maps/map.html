@@ -15,6 +15,7 @@
         }
 
         body {
+            background: #cfe0e8;
             font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
         }
 
@@ -273,7 +274,7 @@
 
     const regionRenderer = L.svg({ padding: 0.5 });
     const FLY_DURATION_SECONDS = 1.4;
-    const RESET_DURATION_SECONDS = 0.7;
+    const RESET_FADE_MS = 180;
     const HIT_MARKER_HTML =
         "<div class=\"hit-marker\">" +
         "<span class=\"pulse\"></span><span class=\"pulse late\"></span>" +
@@ -366,12 +367,26 @@
         }
     };
 
+    // 확대 상태에서 전국 보기로 날아가면 마스크가 걷힌 채 주변 국가가 보이므로,
+    // 지도를 잠깐 바다색으로 덮었다가 전국 보기와 마스크를 한 번에 드러내는 장면 전환을 쓴다.
     window.resetCountryView = function (animate) {
-        if (animate) {
-            map.flyToBounds(nationalBounds, { padding: NATIONAL_PADDING, duration: RESET_DURATION_SECONDS });
-        } else {
+        if (!animate) {
             fitCountry();
+            return;
         }
+        const container = map.getContainer();
+        container.style.transition = "opacity " + RESET_FADE_MS + "ms ease";
+        container.style.opacity = "0";
+        setTimeout(function () {
+            const maskTransition = maskPane.style.transition;
+            maskPane.style.transition = "none";
+            fitCountry();
+            updateMaskVisibility();
+            container.style.opacity = "1";
+            setTimeout(function () {
+                maskPane.style.transition = maskTransition;
+            }, RESET_FADE_MS);
+        }, RESET_FADE_MS);
     };
 
     window.invalidateMapSize = handleResize;

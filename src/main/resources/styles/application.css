@@ -77,6 +77,18 @@
     -fx-background-color: #ffe5dd;
 }
 
+/* 명중 후 결과 카드: 따뜻한 빛이 위에서 번지는 강조 배경. */
+.result-card.result-card-hit {
+    -fx-background-color: linear-gradient(to bottom, #fff1ea 0%, #fffaf7 45%, white 100%);
+    -fx-effect: dropshadow(gaussian, rgba(224, 72, 42, 0.18), 24, 0, 0, 8);
+}
+
+.trip-date {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #c9432a;
+}
+
 .result-eyebrow {
     -fx-font-size: 12px;
     -fx-font-weight: bold;

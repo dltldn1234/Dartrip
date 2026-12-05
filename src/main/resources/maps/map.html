@@ -19,20 +19,25 @@
         }
 
         .leaflet-container {
-            background: #e9eee8;
+            background: #cfe0e8;
             font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
         }
 
         .leaflet-tooltip.region-name {
-            color: #25342e;
-            background: rgba(255, 255, 255, 0.94);
-            border: 1px solid #d4ddd5;
-            border-radius: 3px;
-            box-shadow: 0 1px 3px rgba(26, 43, 34, 0.18);
-            font-size: 11px;
-            font-weight: 600;
-            padding: 2px 5px;
+            color: #fff;
+            background: #1d2b27;
+            border: 0;
+            border-radius: 999px;
+            box-shadow: 0 6px 18px rgba(29, 43, 39, 0.28);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 5px 12px;
             white-space: nowrap;
+            opacity: 0;
+        }
+
+        .leaflet-tooltip.region-name.visible {
+            animation: label-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
         }
 
         .leaflet-tooltip.region-name::before {
@@ -40,21 +45,72 @@
         }
 
         .leaflet-control-attribution {
-            background: rgba(255, 255, 255, 0.9) !important;
+            background: rgba(255, 255, 255, 0.85) !important;
+            border-radius: 999px 0 0 0;
+            padding: 0 8px !important;
         }
 
-        .map-selection-marker {
-            color: #fff;
-            background: #d9533f;
-            border: 2px solid #fff;
+        /* 선택된 행정동: 경계선이 그려지듯 나타나고 안쪽이 서서히 채워진다. */
+        path.selected-region {
+            stroke-dasharray: 1;
+            stroke-dashoffset: 1;
+            fill-opacity: 0;
+            animation: border-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards,
+                       region-fill 700ms ease-out 450ms forwards;
+        }
+
+        /* 꽂힌 다트(정면에서 본 모습)와 퍼지는 링. */
+        .hit-marker {
+            position: relative;
+            width: 34px;
+            height: 34px;
+        }
+
+        .hit-marker svg {
+            position: absolute;
+            inset: 0;
+            filter: drop-shadow(0 3px 4px rgba(20, 30, 28, 0.4));
+            animation: dart-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+
+        .hit-marker .pulse {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 34px;
+            height: 34px;
+            margin: -17px 0 0 -17px;
+            border: 2px solid #f0603f;
             border-radius: 50%;
-            box-shadow: 0 1px 5px rgba(26, 43, 34, 0.48);
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 22px;
-            width: 22px;
-            height: 22px;
+            opacity: 0;
+            animation: pulse 1800ms ease-out 300ms infinite;
+        }
+
+        .hit-marker .pulse.late {
+            animation-delay: 1200ms;
+        }
+
+        @keyframes border-draw {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes region-fill {
+            to { fill-opacity: 0.32; }
+        }
+
+        @keyframes dart-pop {
+            0% { transform: scale(0.2) rotate(-40deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.4); opacity: 0.9; }
+            100% { transform: scale(2.6); opacity: 0; }
+        }
+
+        @keyframes label-rise {
+            0% { opacity: 0; margin-top: 8px; }
+            100% { opacity: 1; margin-top: 0; }
         }
     </style>
     <script>
@@ -90,16 +146,6 @@
 
     map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
 
-    function selectedStyle() {
-        return {
-            color: "#d9533f",
-            weight: 2.5,
-            opacity: 1,
-            fillColor: "#f07558",
-            fillOpacity: 0.4
-        };
-    }
-
     window.setAdministrativeRegions = function (geoJsonText) {
         const data = JSON.parse(geoJsonText);
         data.features.forEach(function (feature) {
@@ -116,27 +162,55 @@
         return point.x.toFixed(2) + "," + point.y.toFixed(2);
     };
 
+    const regionRenderer = L.svg({ padding: 0.5 });
+    const FLY_DURATION_SECONDS = 1.4;
+    const RESET_DURATION_SECONDS = 0.7;
+    const HIT_MARKER_HTML =
+        "<div class=\"hit-marker\">" +
+        "<span class=\"pulse\"></span><span class=\"pulse late\"></span>" +
+        "<svg viewBox=\"-17 -17 34 34\" width=\"34\" height=\"34\">" +
+        "<g fill=\"#f0603f\" stroke=\"#6e1f10\" stroke-width=\"0.8\" stroke-linejoin=\"round\">" +
+        "<path d=\"M0 0 L4 -5 L12 -13 L13 -12 L5 -4 Z\"/>" +
+        "<path d=\"M0 0 L5 4 L13 12 L12 13 L4 5 Z\" fill=\"#c9432a\"/>" +
+        "<path d=\"M0 0 L-4 5 L-12 13 L-13 12 L-5 4 Z\"/>" +
+        "<path d=\"M0 0 L-5 -4 L-13 -12 L-12 -13 L-4 -5 Z\" fill=\"#c9432a\"/>" +
+        "</g>" +
+        "<circle r=\"3.4\" fill=\"#2e3a40\" stroke=\"#11181b\" stroke-width=\"0.8\"/>" +
+        "<circle r=\"1.2\" fill=\"#a9b5bb\"/>" +
+        "</svg></div>";
+
+    function selectedStyle() {
+        return {
+            color: "#e0482a",
+            weight: 3,
+            opacity: 1,
+            fillColor: "#f07558",
+            fillOpacity: 0.32,
+            className: "selected-region",
+            renderer: regionRenderer
+        };
+    }
+
+    function prepareBorderAnimation(layer) {
+        layer.eachLayer(function (child) {
+            if (child._path) {
+                child._path.setAttribute("pathLength", "1");
+            }
+        });
+    }
+
     window.highlightRegion = function (code, latitude, longitude, name) {
-        if (selectedLayer) {
-            map.removeLayer(selectedLayer);
-            selectedLayer = null;
-        }
-        if (selectedMarker) {
-            map.removeLayer(selectedMarker);
-            selectedMarker = null;
-        }
+        window.clearRegionSelection();
         const feature = regionsByCode.get(code);
         if (!feature) {
             return false;
         }
-        selectedLayer = L.geoJSON(feature, { style: selectedStyle }).addTo(map);
-        selectedLayer.bringToFront();
         selectedMarker = L.marker([latitude, longitude], {
             icon: L.divIcon({
                 className: "",
-                html: "<div class=\"map-selection-marker\">●</div>",
-                iconSize: [26, 26],
-                iconAnchor: [13, 13]
+                html: HIT_MARKER_HTML,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
             }),
             keyboard: false,
             interactive: false
@@ -144,10 +218,31 @@
         selectedMarker.bindTooltip(document.createTextNode(name), {
             permanent: true,
             direction: "top",
-            offset: [0, -10],
+            offset: [0, -16],
             className: "region-name",
             opacity: 1
-        }).openTooltip();
+        });
+
+        const bounds = L.geoJSON(feature).getBounds();
+        map.once("moveend", function () {
+            if (!selectedMarker) {
+                return;
+            }
+            selectedLayer = L.geoJSON(feature, { style: selectedStyle }).addTo(map);
+            prepareBorderAnimation(selectedLayer);
+            selectedLayer.bringToFront();
+            selectedMarker.openTooltip();
+            const tooltip = selectedMarker.getTooltip().getElement();
+            if (tooltip) {
+                tooltip.classList.add("visible");
+            }
+        });
+        map.flyToBounds(bounds, {
+            padding: [80, 80],
+            maxZoom: 14,
+            duration: FLY_DURATION_SECONDS,
+            easeLinearity: 0.2
+        });
         return true;
     };
 
@@ -162,8 +257,12 @@
         }
     };
 
-    window.resetCountryView = function () {
-        map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
+    window.resetCountryView = function (animate) {
+        if (animate) {
+            map.flyToBounds(nationalBounds, { padding: [16, 16], duration: RESET_DURATION_SECONDS });
+        } else {
+            map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
+        }
     };
 
     window.invalidateMapSize = function () {

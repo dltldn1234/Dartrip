@@ -50,16 +50,19 @@ public final class CoursePanel extends VBox {
     private final Button copyButton = new Button(COPY_TEXT);
     private final PauseTransition copiedReset = new PauseTransition(COPIED_FEEDBACK);
     private final Consumer<Place> onOpenPlace;
+    private final PlacePinBoard pinBoard;
     private final VBox timeline = new VBox(0);
     private final Label note = new Label();
     private Region region;
     private TravelCourse currentCourse;
 
     /** @param onOpenPlace 타임라인의 장소 카드를 눌렀을 때 실행할 동작 */
-    public CoursePanel(TravelCourseManager courseManager, Consumer<Place> onOpenPlace) {
+    /** @param pinBoard 코스를 번호 핀과 경로선으로 그릴 지도 */
+    public CoursePanel(TravelCourseManager courseManager, Consumer<Place> onOpenPlace, PlacePinBoard pinBoard) {
         super(SPACING);
         this.courseManager = Objects.requireNonNull(courseManager, "courseManager");
         this.onOpenPlace = Objects.requireNonNull(onOpenPlace, "onOpenPlace");
+        this.pinBoard = Objects.requireNonNull(pinBoard, "pinBoard");
         durationPicker.getItems().setAll(CourseDuration.values());
         durationPicker.setValue(CourseDuration.DAY_TRIP);
         stylePicker.getItems().setAll(TravelStyle.values());
@@ -145,11 +148,26 @@ public final class CoursePanel extends VBox {
             timeline.getChildren().add(emptyState);
         }
         for (int index = 0; index < stops.size(); index++) {
-            timeline.getChildren().add(createStopRow(stops.get(index), index == stops.size() - 1));
+            Node row = createStopRow(stops.get(index), index == stops.size() - 1);
+            PlaceCardFactory.linkToPin(row, pinBoard, index);
+            timeline.getChildren().add(row);
         }
         // 안내문은 타임라인 끝에 두어 스크롤과 함께 움직이고, 고정 영역을 차지하지 않게 한다.
         note.setText(course.description());
         timeline.getChildren().add(note);
+        // 코스 탭이 화면에 있을 때만 지도에 그린다. 숨은 상태라면 탭을 열 때 showOnMap이 그린다.
+        if (getScene() != null) {
+            showOnMap();
+        }
+    }
+
+    /** 현재 코스를 지도에 번호 핀과 경로선으로 그린다. */
+    public void showOnMap() {
+        if (currentCourse == null) {
+            pinBoard.clearPins();
+            return;
+        }
+        pinBoard.showPins(currentCourse.courseStops().stream().map(CourseStop::place).toList(), true);
     }
 
     /** 번호 원과 이어지는 세로선, 시간대 라벨, 장소 카드로 이루어진 타임라인 한 줄. */

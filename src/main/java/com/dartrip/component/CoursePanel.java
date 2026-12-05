@@ -9,6 +9,7 @@ import com.dartrip.model.TravelStyle;
 import com.dartrip.service.TravelCourseManager;
 import java.util.List;
 import java.util.Objects;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -26,6 +27,7 @@ import javafx.scene.layout.VBox;
 public final class CoursePanel extends VBox {
     private static final double SPACING = 12;
     private static final double MARKER_COLUMN_WIDTH = 26;
+    private static final double NOTE_TOP_GAP = 14;
     /** 코스 생성은 예산·인원을 사용하지 않으므로 화면에서 묻지 않고 기본값을 넘긴다. */
     private static final TravelPreference.BudgetLevel DEFAULT_BUDGET = TravelPreference.BudgetLevel.MODERATE;
     private static final TravelPreference.PartySize DEFAULT_PARTY = TravelPreference.PartySize.TWO;
@@ -66,7 +68,8 @@ public final class CoursePanel extends VBox {
         note.getStyleClass().add("course-note");
         note.setWrapText(true);
         note.setMinHeight(USE_PREF_SIZE);
-        getChildren().setAll(filters, generateButton, scrollPane, note);
+        VBox.setMargin(note, new Insets(NOTE_TOP_GAP, 0, 0, 0));
+        getChildren().setAll(filters, generateButton, scrollPane);
     }
 
     /** 새 지역이 정해지면 조건은 유지한 채 첫 코스를 바로 만든다. */
@@ -108,7 +111,9 @@ public final class CoursePanel extends VBox {
         for (int index = 0; index < stops.size(); index++) {
             timeline.getChildren().add(createStopRow(stops.get(index), index == stops.size() - 1));
         }
+        // 안내문은 타임라인 끝에 두어 스크롤과 함께 움직이고, 고정 영역을 차지하지 않게 한다.
         note.setText(course.description());
+        timeline.getChildren().add(note);
     }
 
     /** 번호 원과 이어지는 세로선, 시간대 라벨, 장소 카드로 이루어진 타임라인 한 줄. */

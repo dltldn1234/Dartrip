@@ -271,11 +271,10 @@ public final class DartController extends BorderPane {
         state = DartState.RESULT;
         updateStatus();
         showEyebrow(selectedRegion.getParentName());
-        setResultText(selectedRegion.getLocalName() + "에 꽂혔어요!",
-                "오늘의 여행지예요. 여행 스타일과 장소 유형을 골라 가볼 곳을 살펴보세요.");
+        // 아래 탭과 선택 상자가 다음 행동을 보여 주므로 부제는 비워 목록 공간을 넓힌다.
+        setResultText(selectedRegion.getLocalName() + "에 꽂혔어요!", "");
         fadeUp(resultEyebrow, Duration.ZERO);
         fadeUp(resultTitle, Duration.ZERO);
-        fadeUp(resultSubtitle, CARD_STAGGER);
         throwButton.setDisable(false);
         throwButton.setText("다시 던지기");
         showRecommendations();
@@ -442,9 +441,13 @@ public final class DartController extends BorderPane {
         }
     }
 
+    /** 부제가 비어 있으면 자리를 차지하지 않도록 숨긴다. */
     private void setResultText(String title, String subtitle) {
         resultTitle.setText(title);
         resultSubtitle.setText(subtitle);
+        boolean hasSubtitle = !subtitle.isEmpty();
+        resultSubtitle.setVisible(hasSubtitle);
+        resultSubtitle.setManaged(hasSubtitle);
     }
 
     /** 웹의 fade-in-up 패턴: 아래에서 살짝 올라오며 나타난다. */

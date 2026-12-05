@@ -28,6 +28,20 @@ class KoreaMapResourceTest {
     }
 
     @Test
+    void packagesSouthKoreaOutlineForMaskingAreasOutsideTheCountry() throws IOException {
+        try (var input = KoreaMapResourceTest.class.getResourceAsStream("/data/korea-outline.geojson")) {
+            assertNotNull(input, "대한민국 바깥을 가릴 전국 외곽선이 런타임 리소스에 포함되어야 한다.");
+            String outline = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(outline.contains("\"type\":\"MultiPolygon\""));
+            assertTrue(outline.contains("SGIS"), "원자료 출처 표시를 유지해야 한다.");
+        }
+        try (var input = KoreaMapResourceTest.class.getResourceAsStream("/maps/map.html")) {
+            String mapHtml = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(mapHtml.contains("window.setCountryOutline"));
+        }
+    }
+
+    @Test
     void packagesStreetMapAttributionAndAdministrativeSelectionHooks() throws IOException {
         try (var input = KoreaMapResourceTest.class.getResourceAsStream("/maps/map.html")) {
             assertNotNull(input, "Interactive nationwide map template must be packaged.");

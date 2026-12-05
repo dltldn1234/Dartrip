@@ -2,13 +2,17 @@ package com.dartrip.component;
 
 import com.dartrip.model.CourseDuration;
 import com.dartrip.model.CourseStop;
+import com.dartrip.model.Place;
 import com.dartrip.model.Region;
 import com.dartrip.model.TravelCourse;
 import com.dartrip.model.TravelPreference;
 import com.dartrip.model.TravelStyle;
 import com.dartrip.service.TravelCourseManager;
+import com.dartrip.util.CourseTextFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
+import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -16,6 +20,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -33,19 +39,27 @@ public final class CoursePanel extends VBox {
     private static final TravelPreference.PartySize DEFAULT_PARTY = TravelPreference.PartySize.TWO;
     private static final String CREATE_TEXT = "코스 만들기";
     private static final String ALTERNATIVE_TEXT = "다른 코스 보기";
+    private static final String COPY_TEXT = "코스 복사";
+    private static final String COPIED_TEXT = "복사했어요 ✓";
+    private static final javafx.util.Duration COPIED_FEEDBACK = javafx.util.Duration.millis(1600);
 
     private final TravelCourseManager courseManager;
     private final ComboBox<CourseDuration> durationPicker = new ComboBox<>();
     private final ComboBox<TravelStyle> stylePicker = new ComboBox<>();
     private final Button generateButton = new Button(CREATE_TEXT);
+    private final Button copyButton = new Button(COPY_TEXT);
+    private final PauseTransition copiedReset = new PauseTransition(COPIED_FEEDBACK);
+    private final Consumer<Place> onOpenPlace;
     private final VBox timeline = new VBox(0);
     private final Label note = new Label();
     private Region region;
     private TravelCourse currentCourse;
 
-    public CoursePanel(TravelCourseManager courseManager) {
+    /** @param onOpenPlace 타임라인의 장소 카드를 눌렀을 때 실행할 동작 */
+    public CoursePanel(TravelCourseManager courseManager, Consumer<Place> onOpenPlace) {
         super(SPACING);
         this.courseManager = Objects.requireNonNull(courseManager, "courseManager");
+        this.onOpenPlace = Objects.requireNonNull(onOpenPlace, "onOpenPlace");
         durationPicker.getItems().setAll(CourseDuration.values());
         durationPicker.setValue(CourseDuration.DAY_TRIP);
         stylePicker.getItems().setAll(TravelStyle.values());
@@ -59,6 +73,13 @@ public final class CoursePanel extends VBox {
         generateButton.setMaxWidth(Double.MAX_VALUE);
         generateButton.setOnAction(event -> generateCourse());
         PlaceCardFactory.addHoverLift(generateButton);
+        copyButton.getStyleClass().add("course-copy-button");
+        copyButton.setMinWidth(USE_PREF_SIZE);
+        copyButton.setDisable(true);
+        copyButton.setOnAction(event -> copyCourse());
+        copiedReset.setOnFinished(event -> copyButton.setText(COPY_TEXT));
+        HBox.setHgrow(generateButton, Priority.ALWAYS);
+        HBox actions = new HBox(8, generateButton, copyButton);
 
         timeline.getStyleClass().add("course-timeline");
         ScrollPane scrollPane = new ScrollPane(timeline);
@@ -69,7 +90,7 @@ public final class CoursePanel extends VBox {
         note.setWrapText(true);
         note.setMinHeight(USE_PREF_SIZE);
         VBox.setMargin(note, new Insets(NOTE_TOP_GAP, 0, 0, 0));
-        getChildren().setAll(filters, generateButton, scrollPane);
+        getChildren().setAll(filters, actions, scrollPane);
     }
 
     /** 새 지역이 정해지면 조건은 유지한 채 첫 코스를 바로 만든다. */
@@ -97,6 +118,21 @@ public final class CoursePanel extends VBox {
                 : courseManager.generateAlternative(region, preference, currentCourse);
         renderCourse(currentCourse);
         generateButton.setText(currentCourse.courseStops().isEmpty() ? CREATE_TEXT : ALTERNATIVE_TEXT);
+        copyButton.setDisable(currentCourse.courseStops().isEmpty());
+        copiedReset.stop();
+        copyButton.setText(COPY_TEXT);
+    }
+
+    /** 현재 코스를 텍스트로 클립보드에 넣고 잠시 "복사했어요"를 보여 준다. */
+    private void copyCourse() {
+        if (currentCourse == null || currentCourse.courseStops().isEmpty()) {
+            return;
+        }
+        ClipboardContent content = new ClipboardContent();
+        content.putString(CourseTextFormatter.format(currentCourse));
+        Clipboard.getSystemClipboard().setContent(content);
+        copyButton.setText(COPIED_TEXT);
+        copiedReset.playFromStart();
     }
 
     private void renderCourse(TravelCourse course) {
@@ -117,7 +153,7 @@ public final class CoursePanel extends VBox {
     }
 
     /** 번호 원과 이어지는 세로선, 시간대 라벨, 장소 카드로 이루어진 타임라인 한 줄. */
-    private static Node createStopRow(CourseStop stop, boolean last) {
+    private Node createStopRow(CourseStop stop, boolean last) {
         Label number = new Label(String.valueOf(stop.order()));
         number.getStyleClass().add("course-number");
         VBox connector = new VBox();
@@ -132,7 +168,7 @@ public final class CoursePanel extends VBox {
 
         Label slot = new Label(stop.timeSlot());
         slot.getStyleClass().add("course-slot");
-        VBox content = new VBox(6, slot, PlaceCardFactory.createCard(stop.place()));
+        VBox content = new VBox(6, slot, PlaceCardFactory.createCard(stop.place(), onOpenPlace));
         content.getStyleClass().add("course-stop");
         HBox.setHgrow(content, Priority.ALWAYS);
         return new HBox(10, marker, content);

@@ -1,14 +1,20 @@
 package com.dartrip.component;
 
-import com.dartrip.controller.DartView;
 import com.dartrip.model.Region;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.util.KoreaMapProjection;
 import com.dartrip.util.MapCoordinateConverter.Point;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
-import javafx.beans.property.DoubleProperty;
+import javafx.animation.Animation;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
+import javafx.animation.Timeline;
 import javafx.concurrent.Worker.State;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -16,10 +22,15 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
+import javafx.util.Duration;
 
-/** Interactive OpenStreetMap basemap with nationwide administrative boundaries. */
+/**
+ * 전국 행정동 경계를 표시하는 OpenStreetMap 웹 지도 패널.
+ * 지도 위에 1인칭 다트 레이어와 착탄 효과를 겹쳐 그린다.
+ */
 public final class MapView extends Pane {
     private static final String MAP_TEMPLATE_PATH = "/maps/map.html";
     private static final String LEAFLET_CSS_PATH = "/maps/leaflet/leaflet.css";
@@ -27,13 +38,36 @@ public final class MapView extends Pane {
     private static final String BOUNDARIES_PATH = "/data/korea-administrative-boundaries.geojson";
     private static final String APPLICATION_USER_AGENT =
             "Dartrip/0.1.0-SNAPSHOT";
+    private static final double CORNER_RADIUS = 18;
+
+    // 1인칭 카메라 배치: 손은 화면 아래 오른쪽, 시선 중심은 지도 중앙보다 약간 위.
+    private static final double LAUNCH_X_RATIO = 0.7;
+    private static final double LAUNCH_Y_RATIO = 0.74;
+    private static final double VIEW_CENTER_Y_RATIO = 0.45;
+    private static final double FOCAL_RATIO = 0.9;
+
+    private static final double RING_START_RADIUS = 3;
+    private static final double RING_END_RADIUS = 34;
+    private static final double RING_START_OPACITY = 0.9;
+    private static final Duration RING_DURATION = Duration.millis(520);
+    private static final Duration SECOND_RING_DELAY = Duration.millis(110);
+    private static final double SHAKE_PX = 6;
+    private static final double SHAKE_HORIZONTAL_RATIO = 0.5;
+    private static final int SHAKE_STEPS = 6;
+    private static final Duration SHAKE_STEP = Duration.millis(32);
+    /** map.html의 resetCountryView 애니메이션 시간(0.7초)보다 약간 길게 기다린다. */
+    private static final Duration RESET_VIEW_DURATION = Duration.millis(780);
 
     private final WebView webView = new WebView();
     private final WebEngine webEngine = webView.getEngine();
-    private final Circle impact = new Circle(20, Color.TRANSPARENT);
+    private final Circle firstRing = createRing();
+    private final Circle secondRing = createRing();
+    private final Group effectLayer = new Group(firstRing, secondRing);
     private final Group dartLayer = new Group();
     private final Label loadingNotice = new Label("전국 지도를 불러오는 중...");
+    private final Rectangle clip = new Rectangle();
     private boolean mapReady;
+    private boolean zoomedIn;
     private Runnable mapReadyHandler = () -> { };
 
     public MapView() {
@@ -41,12 +75,18 @@ public final class MapView extends Pane {
         webEngine.setJavaScriptEnabled(true);
         webEngine.setUserAgent(APPLICATION_USER_AGENT);
         webView.setContextMenuEnabled(false);
-        impact.setStroke(Color.web("#e45c42"));
-        impact.setStrokeWidth(2.0);
-        impact.setMouseTransparent(true);
+        effectLayer.setMouseTransparent(true);
+        dartLayer.setMouseTransparent(true);
         loadingNotice.setMouseTransparent(true);
         loadingNotice.getStyleClass().add("map-loading-notice");
-        getChildren().addAll(webView, impact, dartLayer, loadingNotice);
+        getChildren().addAll(webView, effectLayer, dartLayer, loadingNotice);
+
+        clip.setArcWidth(CORNER_RADIUS * 2);
+        clip.setArcHeight(CORNER_RADIUS * 2);
+        clip.widthProperty().bind(widthProperty());
+        clip.heightProperty().bind(heightProperty());
+        setClip(clip);
+
         webEngine.getLoadWorker().stateProperty().addListener((observable, oldState, newState) -> {
             if (newState == State.SUCCEEDED) {
                 initializeMap();
@@ -57,6 +97,14 @@ public final class MapView extends Pane {
         webEngine.loadContent(loadMapHtml());
         webView.widthProperty().addListener((observable, oldValue, newValue) -> invalidateMapSize());
         webView.heightProperty().addListener((observable, oldValue, newValue) -> invalidateMapSize());
+    }
+
+    /** 착탄 링은 반지름·투명도 0으로 시작해 던지기 전에는 보이지 않는다. */
+    private static Circle createRing() {
+        Circle ring = new Circle(0, Color.TRANSPARENT);
+        ring.getStyleClass().add("impact-ring");
+        ring.setOpacity(0);
+        return ring;
     }
 
     public void setOnMapReady(Runnable handler) {
@@ -107,8 +155,8 @@ public final class MapView extends Pane {
                 .replace("\"", "\\\"")
                 .replace("\r", "\\r")
                 .replace("\n", "\\n")
-                .replace("\u2028", "\\u2028")
-                .replace("\u2029", "\\u2029") + "\"";
+                .replace(" ", "\\u2028")
+                .replace(" ", "\\u2029") + "\"";
     }
 
     public Point targetFor(Region region) {
@@ -124,8 +172,18 @@ public final class MapView extends Pane {
         return new Point(Double.parseDouble(coordinates[0]), Double.parseDouble(coordinates[1]));
     }
 
+    /** 1인칭 시점에서 다트를 쥔 손이 보이는 화면 위치. */
     public Point launchPoint() {
-        return new Point(Math.max(40, getWidth() - 35), Math.max(45, getHeight() - 35));
+        return new Point(getWidth() * LAUNCH_X_RATIO, getHeight() * LAUNCH_Y_RATIO);
+    }
+
+    /** 원근 투영의 시선 중심. */
+    public Point viewCenter() {
+        return new Point(getWidth() / 2, getHeight() * VIEW_CENTER_Y_RATIO);
+    }
+
+    public double focalLength() {
+        return Math.max(getWidth(), getHeight()) * FOCAL_RATIO;
     }
 
     public void setDart(Node dart) {
@@ -134,35 +192,61 @@ public final class MapView extends Pane {
 
     public void clearDart() {
         dartLayer.getChildren().clear();
-        impact.setRadius(0);
-        impact.setOpacity(0);
+        firstRing.setOpacity(0);
+        secondRing.setOpacity(0);
+        shakeTargets().forEach(node -> {
+            node.setTranslateX(0);
+            node.setTranslateY(0);
+        });
     }
 
-    public void positionDart(Node dart, double tipX, double tipY, double angleDegrees) {
-        dart.setLayoutX(tipX);
-        dart.setLayoutY(tipY);
-        if (dart instanceof DartView dartView) {
-            dartView.setFlightAngle(angleDegrees);
-        } else {
-            dart.setRotate(angleDegrees);
+    /** 다트가 꽂히는 순간의 물결 링과 지도 흔들림. */
+    public Animation impactAnimation(Point target) {
+        return new ParallelTransition(
+                ringAnimation(firstRing, target, Duration.ZERO),
+                ringAnimation(secondRing, target, SECOND_RING_DELAY),
+                shakeAnimation());
+    }
+
+    private Animation ringAnimation(Circle ring, Point target, Duration delay) {
+        ring.setCenterX(target.x());
+        ring.setCenterY(target.y());
+        ring.setRadius(RING_START_RADIUS);
+        ring.setOpacity(0);
+        Timeline timeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(ring.radiusProperty(), RING_START_RADIUS),
+                        new KeyValue(ring.opacityProperty(), RING_START_OPACITY)),
+                new KeyFrame(RING_DURATION,
+                        new KeyValue(ring.radiusProperty(), RING_END_RADIUS,
+                                Interpolator.SPLINE(0.2, 0.8, 0.3, 1)),
+                        new KeyValue(ring.opacityProperty(), 0, Interpolator.EASE_IN)));
+        timeline.setDelay(delay);
+        return timeline;
+    }
+
+    private Animation shakeAnimation() {
+        Timeline shake = new Timeline();
+        for (int step = 0; step <= SHAKE_STEPS; step++) {
+            double amplitude = SHAKE_PX * (1.0 - (double) step / SHAKE_STEPS);
+            double direction = step % 2 == 0 ? 1 : -1;
+            List<KeyValue> values = new ArrayList<>();
+            for (Node node : shakeTargets()) {
+                values.add(new KeyValue(node.translateXProperty(),
+                        direction * amplitude * SHAKE_HORIZONTAL_RATIO));
+                values.add(new KeyValue(node.translateYProperty(), direction * amplitude));
+            }
+            shake.getKeyFrames().add(new KeyFrame(SHAKE_STEP.multiply(step),
+                    values.toArray(KeyValue[]::new)));
         }
+        return shake;
     }
 
-    public void showImpact(double x, double y) {
-        impact.setCenterX(x);
-        impact.setCenterY(y);
-        impact.setRadius(4);
-        impact.setOpacity(0.9);
+    private List<Node> shakeTargets() {
+        return List.of(webView, effectLayer, dartLayer);
     }
 
-    public DoubleProperty impactRadiusProperty() {
-        return impact.radiusProperty();
-    }
-
-    public DoubleProperty impactOpacityProperty() {
-        return impact.opacityProperty();
-    }
-
+    /** 선택 지역 경계를 그리고 그 지역으로 부드럽게 확대한다(웹 지도 애니메이션). */
     public void highlight(Region selected) {
         requireMapReady();
         Point geographic = KoreaMapProjection.toGeographic(selected.getMapX(), selected.getMapY());
@@ -170,6 +254,7 @@ public final class MapView extends Pane {
                 + toJavaScriptString(selected.getCode()) + ","
                 + geographic.y() + "," + geographic.x() + ","
                 + toJavaScriptString(selected.getName()) + ")");
+        zoomedIn = true;
     }
 
     public void clearSelection() {
@@ -178,10 +263,18 @@ public final class MapView extends Pane {
         }
     }
 
-    public void resetMap() {
-        if (mapReady) {
-            webEngine.executeScript("window.resetCountryView()");
+    /**
+     * 전국 보기로 돌아간다. 확대된 상태였다면 부드럽게 축소하며,
+     * 다트 좌표가 정확하도록 호출자는 반환된 시간만큼 기다린 뒤 목표 좌표를 계산해야 한다.
+     */
+    public Duration resetMap() {
+        if (!mapReady) {
+            return Duration.ZERO;
         }
+        boolean animate = zoomedIn;
+        webEngine.executeScript("window.resetCountryView(" + animate + ")");
+        zoomedIn = false;
+        return animate ? RESET_VIEW_DURATION : Duration.ZERO;
     }
 
     private void requireMapReady() {
@@ -199,9 +292,6 @@ public final class MapView extends Pane {
     @Override
     protected void layoutChildren() {
         webView.resizeRelocate(0, 0, getWidth(), getHeight());
-        dartLayer.resizeRelocate(0, 0, getWidth(), getHeight());
-        impact.setLayoutX(0);
-        impact.setLayoutY(0);
         loadingNotice.autosize();
         loadingNotice.relocate((getWidth() - loadingNotice.getWidth()) / 2,
                 (getHeight() - loadingNotice.getHeight()) / 2);

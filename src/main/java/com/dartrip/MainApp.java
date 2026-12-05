@@ -11,8 +11,8 @@ public final class MainApp extends Application {
     private static final String APP_NAME = "Dartrip";
     private static final int INITIAL_WIDTH = 1200;
     private static final int INITIAL_HEIGHT = 800;
-    private static final int MIN_WIDTH = 600;
-    private static final int MIN_HEIGHT = 400;
+    private static final int MIN_WIDTH = 860;
+    private static final int MIN_HEIGHT = 560;
 
     @Override
     public void start(Stage stage) {

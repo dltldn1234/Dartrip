@@ -132,6 +132,7 @@ Dartrip/
 │       ├── service/
 │       └── util/
 └── tools/
+    ├── build_korea_outline.py
     ├── import_place_data.py
     ├── requirements-data.txt
     └── test_import_place_data.py
@@ -227,8 +228,12 @@ for (Place place : region.getPlaces()) {
 피합니다. `MapView`는 JavaFX `WebView`에 로컬 Leaflet을 로드해 전국 범위의 OpenStreetMap
 도로 지도를 고정 표시합니다. 전체 행정경계는 한꺼번에 그리지 않고, 다트가 고른 지역 경계만
 선택 결과로 표시합니다. 지도 타일은 인터넷 연결이 필요합니다.
+전국 보기에서는 `korea-outline.geojson` 바깥(바다·주변 국가)을 배경색 마스크로 가려
+대한민국만 보이게 하고, 10배율 이상 확대하면 마스크를 걷어 실제 해안선을 보여 줍니다.
+지도 이동 범위도 대한민국 주변으로 제한합니다.
 
 `tools/import_place_data.py`는 공식 관광지·농어촌체험휴양마을 표준자료와 Geofabrik의
 대한민국 OSM 추출본에서 이름 있는 POI를 가져와 행정동 경계에 매칭하고 `places.tsv`를
 만듭니다. 데이터 가져오기 도구는 `tools/requirements-data.txt`에 별도 Python 의존성을
-고정합니다. 변환·라이선스·갱신 범위는 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를 참조하세요.
+고정합니다. `tools/build_korea_outline.py`는 읍·면·동 경계를 합쳐 지도 마스크용
+`korea-outline.geojson`을 다시 만듭니다. 변환·라이선스·갱신 범위는 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를 참조하세요.

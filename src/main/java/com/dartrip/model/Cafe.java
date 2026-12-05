@@ -13,6 +13,16 @@ public final class Cafe extends Place {
     }
 
     @Override
+    public String getCategoryLabel() {
+        return "카페";
+    }
+
+    @Override
+    public String getDetail() {
+        return specialty;
+    }
+
+    @Override
     public String getRecommendationInfo() {
         return "카페: " + getName() + " | 특징: " + specialty;
     }

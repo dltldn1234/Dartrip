@@ -13,6 +13,16 @@ public final class TouristSpot extends Place {
     }
 
     @Override
+    public String getCategoryLabel() {
+        return "관광지";
+    }
+
+    @Override
+    public String getDetail() {
+        return attractionType;
+    }
+
+    @Override
     public String getRecommendationInfo() {
         return "관광지: " + getName() + " | 유형: " + attractionType;
     }

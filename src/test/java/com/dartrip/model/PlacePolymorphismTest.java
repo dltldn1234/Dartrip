@@ -17,6 +17,16 @@ class PlacePolymorphismTest {
     }
 
     @Test
+    void exposesCategoryLabelAndRawDetailThroughParentType() {
+        List<Place> places = recommendations().map(arguments -> (Place) arguments.get()[0]).toList();
+
+        assertEquals(List.of("관광지", "맛집", "카페", "놀거리"),
+                places.stream().map(Place::getCategoryLabel).toList());
+        assertEquals(List.of("공원", "비빔밥", "직접 볶은 커피", "도자기"),
+                places.stream().map(Place::getDetail).toList());
+    }
+
+    @Test
     void regionManagesAllPlaceTypesAndDispatchesTheirRecommendations() {
         Region region = new Region("서울", 0.5, 0.5);
         List<Place> places = recommendations().map(arguments -> (Place) arguments.get()[0]).toList();

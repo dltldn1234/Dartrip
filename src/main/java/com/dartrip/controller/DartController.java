@@ -13,6 +13,8 @@ import com.dartrip.service.RecommendationManager;
 import com.dartrip.service.TravelCourseManager;
 import com.dartrip.util.DartFlightPath;
 import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import javafx.animation.Animation;
@@ -21,6 +23,7 @@ import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -57,6 +60,21 @@ public final class DartController extends BorderPane {
     private static final double SIDE_PANEL_WIDTH = 380;
     private static final int RECOMMENDATION_LIMIT = 30;
     private static final String EMPTY_COUNT = "";
+    private static final String HIT_CARD_STYLE = "result-card-hit";
+    private static final DateTimeFormatter TRIP_DATE_FORMAT = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN);
+    private static final Duration TITLE_POP = Duration.millis(460);
+    private static final double TITLE_POP_FROM = 0.82;
+    /** ease-out-back 곡선의 넘침 정도(표준값). */
+    private static final double OVERSHOOT_AMOUNT = 1.70158;
+    /** 살짝 넘쳤다가 제자리로 오는 ease-out-back 곡선. SPLINE은 0~1 밖 제어점을 받지 않아 직접 계산한다. */
+    private static final Interpolator OVERSHOOT = new Interpolator() {
+        @Override
+        protected double curve(double t) {
+            double shifted = t - 1;
+            return 1 + (OVERSHOOT_AMOUNT + 1) * shifted * shifted * shifted
+                    + OVERSHOOT_AMOUNT * shifted * shifted;
+        }
+    };
     private static final List<String> GUIDE_STEPS = List.of(
             "다트 던지기를 누르면 지도를 향해 다트가 날아가요.",
             "다트가 꽂힌 읍·면·동이 오늘의 여행지예요.",
@@ -68,6 +86,8 @@ public final class DartController extends BorderPane {
     private final DartView dart = new DartView();
     private final Button throwButton = new Button("지도 준비 중...");
     private final Label statusChip = new Label();
+    private final Label tripDate = new Label();
+    private final VBox resultCard = new VBox(10);
     private final Label resultEyebrow = new Label();
     private final Label resultTitle = new Label("오늘의 여행지를 정해볼까요?");
     private final Label resultSubtitle =
@@ -133,7 +153,13 @@ public final class DartController extends BorderPane {
         throwButton.setMaxWidth(Double.MAX_VALUE);
         throwButton.setDefaultButton(true);
         PlaceCardFactory.addHoverLift(throwButton);
-        VBox resultCard = new VBox(10, statusChip, resultEyebrow, resultTitle, resultSubtitle, throwButton);
+        tripDate.getStyleClass().add("trip-date");
+        showTripDate(false);
+        Pane statusSpacer = new Pane();
+        HBox.setHgrow(statusSpacer, Priority.ALWAYS);
+        HBox statusRow = new HBox(8, statusChip, statusSpacer, tripDate);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+        resultCard.getChildren().setAll(statusRow, resultEyebrow, resultTitle, resultSubtitle, throwButton);
         resultCard.getStyleClass().add("result-card");
         VBox.setMargin(throwButton, new Insets(8, 0, 0, 0));
 
@@ -164,6 +190,8 @@ public final class DartController extends BorderPane {
         selectedRegion = null;
         mapView.clearSelection();
         mapView.clearDart();
+        resultCard.getStyleClass().remove(HIT_CARD_STYLE);
+        showTripDate(false);
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
         showEyebrow("");
@@ -232,6 +260,7 @@ public final class DartController extends BorderPane {
     private void beginImpact(DartFlightPath.Pose landed) {
         state = DartState.IMPACT;
         updateStatus();
+        setResultText("꽂혔어요!", "어디인지 확인하는 중...");
         long startedAt = System.nanoTime();
         double wobbleNanos = WOBBLE.toMillis() * NANOS_PER_MILLI;
         Timeline wobble = new Timeline();
@@ -247,6 +276,7 @@ public final class DartController extends BorderPane {
         }));
         wobble.setCycleCount(Animation.INDEFINITE);
         mapView.impactAnimation(landed.tip()).play();
+        mapView.celebrate(landed.tip());
         play(wobble);
     }
 
@@ -271,10 +301,15 @@ public final class DartController extends BorderPane {
         state = DartState.RESULT;
         updateStatus();
         showEyebrow(selectedRegion.getParentName());
+        tripDate.setText(LocalDate.now().format(TRIP_DATE_FORMAT) + "의 여행지");
+        showTripDate(true);
+        resultCard.getStyleClass().add(HIT_CARD_STYLE);
         // 아래 탭과 선택 상자가 다음 행동을 보여 주므로 부제는 비워 목록 공간을 넓힌다.
         setResultText(selectedRegion.getLocalName() + "에 꽂혔어요!", "");
         fadeUp(resultEyebrow, Duration.ZERO);
         fadeUp(resultTitle, Duration.ZERO);
+        popIn(resultTitle);
+        fadeUp(tripDate, CARD_STAGGER);
         throwButton.setDisable(false);
         throwButton.setText("다시 던지기");
         showRecommendations();
@@ -448,6 +483,22 @@ public final class DartController extends BorderPane {
         boolean hasSubtitle = !subtitle.isEmpty();
         resultSubtitle.setVisible(hasSubtitle);
         resultSubtitle.setManaged(hasSubtitle);
+    }
+
+    private void showTripDate(boolean visible) {
+        tripDate.setVisible(visible);
+        tripDate.setManaged(visible);
+    }
+
+    /** 명중한 지역명이 작게 시작해 살짝 튀어나오듯 커진다. */
+    private static void popIn(Node node) {
+        ScaleTransition pop = new ScaleTransition(TITLE_POP, node);
+        pop.setFromX(TITLE_POP_FROM);
+        pop.setFromY(TITLE_POP_FROM);
+        pop.setToX(1);
+        pop.setToY(1);
+        pop.setInterpolator(OVERSHOOT);
+        pop.play();
     }
 
     /** 웹의 fade-in-up 패턴: 아래에서 살짝 올라오며 나타난다. */

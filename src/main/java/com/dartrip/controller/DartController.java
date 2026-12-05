@@ -1,22 +1,27 @@
 package com.dartrip.controller;
 
 import com.dartrip.component.CoursePanel;
+import com.dartrip.component.JournalBar;
 import com.dartrip.component.MapView;
 import com.dartrip.component.PlaceCardFactory;
 import com.dartrip.model.Place;
 import com.dartrip.model.Region;
 import com.dartrip.model.TravelStyle;
+import com.dartrip.repository.FileJournalStore;
 import com.dartrip.repository.PlaceRepository;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.service.DartManager;
 import com.dartrip.service.RecommendationManager;
 import com.dartrip.service.TravelCourseManager;
+import com.dartrip.service.TripJournal;
 import com.dartrip.util.DartFlightPath;
 import com.dartrip.util.MapSearchLink;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -37,10 +42,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -64,6 +71,8 @@ public final class DartController extends BorderPane {
     private static final int RECOMMENDATION_LIMIT = 30;
     private static final String EMPTY_COUNT = "";
     private static final String HIT_CARD_STYLE = "result-card-hit";
+    private static final String FAVORITE_ON_STYLE = "favorite-on";
+    private static final double JOURNAL_BAR_INSET = 14;
     private static final DateTimeFormatter TRIP_DATE_FORMAT = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN);
     private static final Duration TITLE_POP = Duration.millis(460);
     private static final double TITLE_POP_FROM = 0.82;
@@ -99,6 +108,10 @@ public final class DartController extends BorderPane {
     private final CoursePanel coursePanel;
     private final String datasetSummary;
     private final Consumer<String> linkOpener;
+    private final TripJournal journal;
+    private final Map<String, Region> regionsByCode = new HashMap<>();
+    private final JournalBar journalBar = new JournalBar(this::reopenRegion);
+    private final Button favoriteButton = new Button();
     private DartState state = DartState.IDLE;
     private Region selectedRegion;
     private double landedSpin;
@@ -106,11 +119,14 @@ public final class DartController extends BorderPane {
 
     /** @param linkOpener 외부 링크(지도 검색 등)를 기본 브라우저로 여는 동작 */
     public DartController(Consumer<String> linkOpener) {
-        this(RegionRepository.defaultRegions(), linkOpener);
+        this(RegionRepository.defaultRegions(), linkOpener, new TripJournal(FileJournalStore.inUserHome()));
     }
 
-    public DartController(List<Region> regions, Consumer<String> linkOpener) {
+    /** @param journal 최근·찜 기록. 테스트·검증에서는 임시 저장소를 넘긴다. */
+    public DartController(List<Region> regions, Consumer<String> linkOpener, TripJournal journal) {
         this.linkOpener = Objects.requireNonNull(linkOpener, "linkOpener");
+        this.journal = Objects.requireNonNull(journal, "journal");
+        regions.forEach(region -> regionsByCode.put(region.getCode(), region));
         PlaceRepository.populate(regions);
         datasetSummary = summarizeDataset(regions);
         dartManager = new DartManager(regions);
@@ -142,8 +158,12 @@ public final class DartController extends BorderPane {
 
         mapView.setMinSize(320, 300);
         mapView.setPrefSize(820, 620);
-        BorderPane.setMargin(mapView, new Insets(0, 12, 24, 24));
-        setCenter(mapView);
+        StackPane.setAlignment(journalBar, Pos.BOTTOM_LEFT);
+        StackPane.setMargin(journalBar, new Insets(0, 0, JOURNAL_BAR_INSET, JOURNAL_BAR_INSET));
+        StackPane mapStack = new StackPane(mapView, journalBar);
+        BorderPane.setMargin(mapStack, new Insets(0, 12, 24, 24));
+        setCenter(mapStack);
+        refreshJournal();
 
         statusChip.getStyleClass().add("status-chip");
         resultEyebrow.getStyleClass().add("result-eyebrow");
@@ -165,7 +185,15 @@ public final class DartController extends BorderPane {
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
         HBox statusRow = new HBox(8, statusChip, statusSpacer, tripDate);
         statusRow.setAlignment(Pos.CENTER_LEFT);
-        resultCard.getChildren().setAll(statusRow, resultEyebrow, resultTitle, resultSubtitle, throwButton);
+        favoriteButton.getStyleClass().add("favorite-button");
+        favoriteButton.setMinSize(USE_PREF_SIZE, USE_PREF_SIZE);
+        favoriteButton.setOnAction(event -> toggleFavorite());
+        showFavoriteButton(false);
+        HBox.setHgrow(resultTitle, Priority.ALWAYS);
+        resultTitle.setMaxWidth(Double.MAX_VALUE);
+        HBox titleRow = new HBox(10, resultTitle, favoriteButton);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        resultCard.getChildren().setAll(statusRow, resultEyebrow, titleRow, resultSubtitle, throwButton);
         resultCard.getStyleClass().add("result-card");
         VBox.setMargin(throwButton, new Insets(8, 0, 0, 0));
 
@@ -198,6 +226,7 @@ public final class DartController extends BorderPane {
         mapView.clearDart();
         resultCard.getStyleClass().remove(HIT_CARD_STYLE);
         showTripDate(false);
+        showFavoriteButton(false);
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
         showEyebrow("");
@@ -298,27 +327,89 @@ public final class DartController extends BorderPane {
         fade.setToValue(0);
         fade.setOnFinished(event -> {
             mapView.clearDart();
-            revealResult();
+            revealResult(false);
         });
         play(fade);
     }
 
-    private void revealResult() {
+    /** @param revisit 다트 없이 내 여행지 칩으로 다시 연 경우 */
+    private void revealResult(boolean revisit) {
         state = DartState.RESULT;
         updateStatus();
+        if (revisit) {
+            statusChip.setText("다시 보기");
+        }
         showEyebrow(selectedRegion.getParentName());
-        tripDate.setText(LocalDate.now().format(TRIP_DATE_FORMAT) + "의 여행지");
+        tripDate.setText(revisit ? "내 여행지" : LocalDate.now().format(TRIP_DATE_FORMAT) + "의 여행지");
         showTripDate(true);
-        resultCard.getStyleClass().add(HIT_CARD_STYLE);
+        if (!resultCard.getStyleClass().contains(HIT_CARD_STYLE)) {
+            resultCard.getStyleClass().add(HIT_CARD_STYLE);
+        }
         // 아래 탭과 선택 상자가 다음 행동을 보여 주므로 부제는 비워 목록 공간을 넓힌다.
-        setResultText(selectedRegion.getLocalName() + "에 꽂혔어요!", "");
+        setResultText(revisit ? selectedRegion.getLocalName()
+                : selectedRegion.getLocalName() + "에 꽂혔어요!", "");
         fadeUp(resultEyebrow, Duration.ZERO);
         fadeUp(resultTitle, Duration.ZERO);
         popIn(resultTitle);
         fadeUp(tripDate, CARD_STAGGER);
         throwButton.setDisable(false);
         throwButton.setText("다시 던지기");
+        journal.recordVisit(selectedRegion.getCode());
+        refreshJournal();
+        updateFavoriteButton();
+        showFavoriteButton(true);
         showRecommendations();
+    }
+
+    /** 기록 칩을 누르면 다트 없이 그 지역으로 바로 이동해 결과를 다시 보여 준다. */
+    private void reopenRegion(Region region) {
+        if (state != DartState.IDLE && state != DartState.RESULT) {
+            return;
+        }
+        stopAnimations();
+        mapView.clearDart();
+        selectedRegion = region;
+        try {
+            mapView.highlight(region);
+        } catch (RuntimeException exception) {
+            recoverFromFailure();
+            return;
+        }
+        revealResult(true);
+    }
+
+    private void toggleFavorite() {
+        if (selectedRegion == null) {
+            return;
+        }
+        journal.toggleFavorite(selectedRegion.getCode());
+        updateFavoriteButton();
+        popIn(favoriteButton);
+        refreshJournal();
+    }
+
+    private void updateFavoriteButton() {
+        boolean favorite = selectedRegion != null && journal.isFavorite(selectedRegion.getCode());
+        favoriteButton.setText(favorite ? "★" : "☆");
+        favoriteButton.setTooltip(new Tooltip(favorite ? "찜 해제" : "찜하기"));
+        favoriteButton.getStyleClass().remove(FAVORITE_ON_STYLE);
+        if (favorite) {
+            favoriteButton.getStyleClass().add(FAVORITE_ON_STYLE);
+        }
+    }
+
+    private void showFavoriteButton(boolean visible) {
+        favoriteButton.setVisible(visible);
+        favoriteButton.setManaged(visible);
+    }
+
+    /** 저장된 코드 중 현재 데이터에 있는 지역만 칩으로 보여 준다. */
+    private void refreshJournal() {
+        journalBar.show(toRegions(journal.favoriteCodes()), toRegions(journal.recentCodes()));
+    }
+
+    private List<Region> toRegions(List<String> codes) {
+        return codes.stream().map(regionsByCode::get).filter(Objects::nonNull).toList();
     }
 
     /** 결과 영역: "추천 장소"와 "여행 코스"를 전환해 보여 준다. */

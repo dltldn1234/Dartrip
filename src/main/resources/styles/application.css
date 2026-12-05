@@ -33,6 +33,13 @@
     -fx-border-radius: 6px;
 }
 
+.map-loading-notice {
+    -fx-background-color: rgba(255, 255, 255, 0.94);
+    -fx-background-radius: 4px;
+    -fx-text-fill: #59695f;
+    -fx-padding: 10px 14px;
+}
+
 .region-label {
     -fx-font-size: 11px;
     -fx-font-weight: bold;

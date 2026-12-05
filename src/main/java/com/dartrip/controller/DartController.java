@@ -6,6 +6,7 @@ import com.dartrip.model.Place;
 import com.dartrip.model.TravelStyle;
 import com.dartrip.service.RecommendationManager;
 import com.dartrip.repository.RegionRepository;
+import com.dartrip.repository.PlaceRepository;
 import com.dartrip.service.DartManager;
 import com.dartrip.util.DartFlightPath;
 import com.dartrip.util.MapCoordinateConverter.Point;
@@ -31,6 +32,7 @@ public final class DartController extends BorderPane {
     private static final long FLIGHT_NANOS = 880_000_000L;
     private final DartManager dartManager;
     private final MapView mapView = new MapView();
+    private final HBox workspace = new HBox(16);
     private final Button throwButton = new Button("다트 던지기");
     private final RecommendationManager recommendationManager;
     private VBox recommendationPanel;
@@ -46,10 +48,13 @@ public final class DartController extends BorderPane {
     }
 
     public DartController(List<Region> regions) {
+        PlaceRepository.populate(regions);
         dartManager = new DartManager(regions);
         recommendationManager = new RecommendationManager(regions);
         buildLayout();
         throwButton.setOnAction(event -> throwDart());
+        throwButton.setDisable(true);
+        mapView.setOnMapReady(() -> throwButton.setDisable(false));
     }
 
     private void buildLayout() {
@@ -64,10 +69,11 @@ public final class DartController extends BorderPane {
         heading.setPadding(new Insets(20, 28, 12, 28));
         setTop(heading);
 
-        mapView.setMinSize(280, 260);
+        mapView.setMinSize(260, 260);
         mapView.setPrefSize(900, 560);
-        BorderPane.setMargin(mapView, new Insets(0, 24, 0, 24));
-        setCenter(mapView);
+        HBox.setHgrow(mapView, Priority.ALWAYS);
+        workspace.getChildren().setAll(mapView);
+        setCenter(workspace);
 
         throwButton.getStyleClass().add("throw-button");
         HBox actions = new HBox(throwButton);
@@ -91,9 +97,10 @@ public final class DartController extends BorderPane {
             return;
         }
         stopAnimations();
-        mapView.setVisible(true);
-        mapView.setManaged(true);
-        setCenter(mapView);
+        if (recommendationPanel != null) {
+            recommendationPanel.setVisible(false);
+            recommendationPanel.setManaged(false);
+        }
         state = DartState.PREPARING;
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
@@ -104,15 +111,17 @@ public final class DartController extends BorderPane {
         resultSubtitle.setOpacity(1);
         mapView.clearSelection();
         mapView.clearDart();
+        mapView.resetMap();
 
         try {
             selectedRegion = dartManager.selectRegion();
             Point origin = mapView.launchPoint();
+            Point target = mapView.targetFor(selectedRegion);
             DartView dart = new DartView();
             mapView.setDart(dart);
             mapView.positionDart(dart, origin.x(), origin.y(), -135);
             state = DartState.FLYING;
-            startFlight(dart, origin);
+            startFlight(dart, origin, target);
         } catch (RuntimeException exception) {
             stopAnimations();
             state = DartState.IDLE;
@@ -123,13 +132,12 @@ public final class DartController extends BorderPane {
         }
     }
 
-    private void startFlight(DartView dart, Point origin) {
+    private void startFlight(DartView dart, Point origin, Point target) {
         long startedAt = System.nanoTime();
         flightTimeline = new Timeline(new KeyFrame(Duration.millis(16), event -> {
             double rawProgress = (double) (System.nanoTime() - startedAt) / FLIGHT_NANOS;
             double progress = Math.min(1.0, Math.max(0.0, rawProgress));
             double eased = Interpolator.EASE_IN.interpolate(0.0, 1.0, progress);
-            Point target = mapView.targetFor(selectedRegion);
             double arcHeight = Math.min(75, mapView.getHeight() * 0.12);
             DartFlightPath.Pose pose = DartFlightPath.at(origin, target, eased, arcHeight);
             dart.setScaleX(pose.scale());
@@ -198,9 +206,20 @@ public final class DartController extends BorderPane {
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
         Label sectionTitle = new Label(selectedRegion.getName() + " 추천 장소");
         sectionTitle.getStyleClass().add("section-title");
-        recommendationPanel = new VBox(14, sectionTitle, filters, scrollPane);
+        Label dataAttribution = new Label(
+                "© OpenStreetMap 기여자 · 추천 장소 데이터 ODbL 1.0 · openstreetmap.org/copyright");
+        dataAttribution.getStyleClass().add("map-attribution");
+        dataAttribution.setWrapText(true);
+        recommendationPanel = new VBox(14, sectionTitle, filters, scrollPane, dataAttribution);
         recommendationPanel.setPadding(new Insets(18, 28, 24, 28));
-        setCenter(recommendationPanel);
+        recommendationPanel.setMinWidth(220);
+        recommendationPanel.setPrefWidth(360);
+        recommendationPanel.setMaxWidth(440);
+        recommendationPanel.setVisible(true);
+        recommendationPanel.setManaged(true);
+        if (!workspace.getChildren().contains(recommendationPanel)) {
+            workspace.getChildren().add(recommendationPanel);
+        }
 
         resultTitle.setOpacity(0);
         resultSubtitle.setOpacity(0);

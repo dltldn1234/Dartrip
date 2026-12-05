@@ -83,6 +83,62 @@
     -fx-effect: dropshadow(gaussian, rgba(224, 72, 42, 0.18), 24, 0, 0, 8);
 }
 
+.favorite-button {
+    -fx-background-color: white;
+    -fx-border-color: #f0c9bd;
+    -fx-border-radius: 999px;
+    -fx-background-radius: 999px;
+    -fx-text-fill: #c9432a;
+    -fx-font-size: 16px;
+    -fx-padding: 4px 9px;
+    -fx-cursor: hand;
+}
+
+.favorite-button:hover {
+    -fx-background-color: #fff1ea;
+}
+
+.favorite-button.favorite-on {
+    -fx-background-color: #f0603f;
+    -fx-border-color: #f0603f;
+    -fx-text-fill: white;
+}
+
+/* 지도 왼쪽 아래에 떠 있는 내 여행지(찜·최근) 칩 줄. */
+.journal-bar {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 14px;
+    -fx-padding: 6px 8px 6px 12px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.16), 14, 0, 0, 4);
+}
+
+.journal-title {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #6f7a75;
+    -fx-padding: 0 4px 0 0;
+}
+
+.journal-chip {
+    -fx-background-color: #f3f4f1;
+    -fx-background-radius: 999px;
+    -fx-text-fill: #1d2b27;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 5px 11px;
+    -fx-cursor: hand;
+}
+
+.journal-chip:hover {
+    -fx-background-color: #ffe5dd;
+    -fx-text-fill: #b8341a;
+}
+
+.journal-chip.journal-chip-favorite {
+    -fx-background-color: #fff1ea;
+    -fx-text-fill: #c9432a;
+}
+
 .trip-date {
     -fx-font-size: 11px;
     -fx-font-weight: bold;

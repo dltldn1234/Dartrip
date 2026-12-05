@@ -19,6 +19,22 @@ class RegionTest {
         assertTrue(region.getPlaces().isEmpty());
     }
 
+    @Test
+    void splitsAdministrativePathIntoLocalAndParentNames() {
+        Region region = new Region("경기도 고양시일산서구 가좌동", "4128760000", 0.5, 0.5);
+
+        assertEquals("가좌동", region.getLocalName());
+        assertEquals("경기도 고양시일산서구", region.getParentName());
+    }
+
+    @Test
+    void singleWordNameIsItsOwnLocalNameWithoutParent() {
+        Region region = new Region("세종", 0.5, 0.5);
+
+        assertEquals("세종", region.getLocalName());
+        assertEquals("", region.getParentName());
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "\t\n", "\u2003"})

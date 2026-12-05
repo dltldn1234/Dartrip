@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        {{LEAFLET_CSS}}
+    </style>
+    <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+        }
+
+        .leaflet-container {
+            background: #cfe0e8;
+            font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+        }
+
+        .leaflet-tooltip.region-name {
+            color: #fff;
+            background: #1d2b27;
+            border: 0;
+            border-radius: 999px;
+            box-shadow: 0 6px 18px rgba(29, 43, 39, 0.28);
+            font-size: 13px;
+            font-weight: 700;
+            padding: 5px 12px;
+            white-space: nowrap;
+            opacity: 0;
+        }
+
+        .leaflet-tooltip.region-name.visible {
+            animation: label-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+
+        .leaflet-tooltip.region-name::before {
+            display: none;
+        }
+
+        .leaflet-control-attribution {
+            background: rgba(255, 255, 255, 0.78) !important;
+            border-radius: 10px 0 0 0;
+            padding: 1px 8px !important;
+            font-size: 10px;
+            color: #6f7a75;
+        }
+        .leaflet-control-attribution a {
+            color: #4d5e57;
+        }
+        /* 확대 버튼: 앱의 둥근 흰 카드 스타일에 맞춘다. */
+        .leaflet-touch .leaflet-bar,
+        .leaflet-bar {
+            border: 0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 16px rgba(29, 43, 39, 0.16);
+        }
+        .leaflet-bar a,
+        .leaflet-touch .leaflet-bar a {
+            width: 34px;
+            height: 34px;
+            line-height: 34px;
+            color: #1d2b27;
+            font-weight: 600;
+            border-bottom: 1px solid #eef0ec;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+        .leaflet-bar a:hover {
+            background: #fff4f0;
+            color: #e0482a;
+        }
+        .leaflet-bar a.leaflet-disabled {
+            color: #c9cfcb;
+            background: #fff;
+        }
+        .leaflet-top.leaflet-left {
+            margin: 6px 0 0 6px;
+        }
+
+        /* 선택된 행정동: 경계선이 그려지듯 나타나고 안쪽이 서서히 채워진다. */
+        path.selected-region {
+            stroke-dasharray: 1;
+            stroke-dashoffset: 1;
+            fill-opacity: 0;
+            animation: border-draw 900ms cubic-bezier(0.65, 0, 0.35, 1) forwards,
+                       region-fill 700ms ease-out 450ms forwards;
+        }
+
+        /* 꽂힌 다트(정면에서 본 모습)와 퍼지는 링. */
+        .hit-marker {
+            position: relative;
+            width: 34px;
+            height: 34px;
+        }
+
+        .hit-marker svg {
+            position: absolute;
+            inset: 0;
+            filter: drop-shadow(0 3px 4px rgba(20, 30, 28, 0.4));
+            animation: dart-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+
+        .hit-marker .pulse {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 34px;
+            height: 34px;
+            margin: -17px 0 0 -17px;
+            border: 2px solid #f0603f;
+            border-radius: 50%;
+            opacity: 0;
+            animation: pulse 1800ms ease-out 300ms infinite;
+        }
+
+        .hit-marker .pulse.late {
+            animation-delay: 1200ms;
+        }
+
+        @keyframes border-draw {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes region-fill {
+            to { fill-opacity: 0.32; }
+        }
+
+        @keyframes dart-pop {
+            0% { transform: scale(0.2) rotate(-40deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.4); opacity: 0.9; }
+            100% { transform: scale(2.6); opacity: 0; }
+        }
+
+        @keyframes label-rise {
+            0% { opacity: 0; margin-top: 8px; }
+            100% { opacity: 1; margin-top: 0; }
+        }
+    </style>
+    <script>
+        // JavaFX WebView는 Retina(devicePixelRatio 2)에서 translate3d 합성 레이어를
+        // 왼쪽 위 1/4에만 그리는 문제가 있어, Leaflet이 2D transform만 쓰도록 한다.
+        window.L_DISABLE_3D = true;
+    </script>
+    <script>
+        {{LEAFLET_JS}}
+    </script>
+</head>
+<body>
+<div id="map" aria-label="대한민국 전국 지도"></div>
+<script>
+(function () {
+    "use strict";
+
+    const map = L.map("map", {
+        zoomControl: true,
+        scrollWheelZoom: true,
+        preferCanvas: true,
+        minZoom: 6,
+        maxZoom: 19,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5
+    });
+    // 전국 보기 범위: 모든 읍·면·동 중심점(경도 124.67~130.89)을 담되,
+    // 멀리 떨어진 독도 때문에 본토가 한쪽으로 치우치지 않도록 동쪽 끝을 울릉도 바로 너머로 둔다.
+    const nationalBounds = L.latLngBounds(
+        [33.1, 124.55],
+        [38.62, 131.0]
+    );
+    const NATIONAL_PADDING = [20, 20];
+    const regionsByCode = new Map();
+    let selectedLayer = null;
+    let selectedMarker = null;
+
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        minZoom: 6,
+        maxZoom: 19,
+        attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>"
+    }).addTo(map);
+
+    fitCountry();
+
+    window.setAdministrativeRegions = function (geoJsonText) {
+        const data = JSON.parse(geoJsonText);
+        data.features.forEach(function (feature) {
+            const code = feature.properties.adm_cd2;
+            regionsByCode.set(code, feature);
+        });
+        map.invalidateSize({ pan: false });
+        fitCountry();
+        window.dartripMapReady = true;
+        return data.features.length;
+    };
+
+    function fitCountry() {
+        map.fitBounds(nationalBounds, { padding: NATIONAL_PADDING, animate: false });
+    }
+    // 창 크기가 바뀌면(지도 준비 전 포함) Leaflet이 새 크기로 타일을 다시 채우고,
+    // 선택된 지역이 없으면 대한민국이 가운데 오도록 다시 맞춘다.
+    function handleResize() {
+        map.invalidateSize({ pan: false });
+        if (!selectedMarker) {
+            fitCountry();
+        }
+    }
+    // WebView에서는 Java 쪽 크기 변경이 HTML 레이아웃에 늦게 반영되므로,
+    // 지도 요소의 실제 크기 변화를 직접 관찰해 다시 맞춘다.
+    if (window.ResizeObserver) {
+        new ResizeObserver(handleResize).observe(document.getElementById("map"));
+    } else {
+        window.addEventListener("resize", handleResize);
+    }
+    window.targetForRegion = function (code, latitude, longitude) {
+        const point = map.latLngToContainerPoint([latitude, longitude]);
+        return point.x.toFixed(2) + "," + point.y.toFixed(2);
+    };
+
+    const regionRenderer = L.svg({ padding: 0.5 });
+    const FLY_DURATION_SECONDS = 1.4;
+    const RESET_DURATION_SECONDS = 0.7;
+    const HIT_MARKER_HTML =
+        "<div class=\"hit-marker\">" +
+        "<span class=\"pulse\"></span><span class=\"pulse late\"></span>" +
+        "<svg viewBox=\"-17 -17 34 34\" width=\"34\" height=\"34\">" +
+        "<g fill=\"#f0603f\" stroke=\"#6e1f10\" stroke-width=\"0.8\" stroke-linejoin=\"round\">" +
+        "<path d=\"M0 0 L4 -5 L12 -13 L13 -12 L5 -4 Z\"/>" +
+        "<path d=\"M0 0 L5 4 L13 12 L12 13 L4 5 Z\" fill=\"#c9432a\"/>" +
+        "<path d=\"M0 0 L-4 5 L-12 13 L-13 12 L-5 4 Z\"/>" +
+        "<path d=\"M0 0 L-5 -4 L-13 -12 L-12 -13 L-4 -5 Z\" fill=\"#c9432a\"/>" +
+        "</g>" +
+        "<circle r=\"3.4\" fill=\"#2e3a40\" stroke=\"#11181b\" stroke-width=\"0.8\"/>" +
+        "<circle r=\"1.2\" fill=\"#a9b5bb\"/>" +
+        "</svg></div>";
+
+    function selectedStyle() {
+        return {
+            color: "#e0482a",
+            weight: 3,
+            opacity: 1,
+            fillColor: "#f07558",
+            fillOpacity: 0.32,
+            className: "selected-region",
+            renderer: regionRenderer
+        };
+    }
+
+    function prepareBorderAnimation(layer) {
+        layer.eachLayer(function (child) {
+            if (child._path) {
+                child._path.setAttribute("pathLength", "1");
+            }
+        });
+    }
+
+    window.highlightRegion = function (code, latitude, longitude, name) {
+        window.clearRegionSelection();
+        const feature = regionsByCode.get(code);
+        if (!feature) {
+            return false;
+        }
+        selectedMarker = L.marker([latitude, longitude], {
+            icon: L.divIcon({
+                className: "",
+                html: HIT_MARKER_HTML,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17]
+            }),
+            keyboard: false,
+            interactive: false
+        }).addTo(map);
+        selectedMarker.bindTooltip(document.createTextNode(name), {
+            permanent: true,
+            direction: "top",
+            offset: [0, -16],
+            className: "region-name",
+            opacity: 1
+        });
+
+        const bounds = L.geoJSON(feature).getBounds();
+        map.once("moveend", function () {
+            if (!selectedMarker) {
+                return;
+            }
+            selectedLayer = L.geoJSON(feature, { style: selectedStyle }).addTo(map);
+            prepareBorderAnimation(selectedLayer);
+            selectedLayer.bringToFront();
+            selectedMarker.openTooltip();
+            const tooltip = selectedMarker.getTooltip().getElement();
+            if (tooltip) {
+                tooltip.classList.add("visible");
+            }
+        });
+        map.flyToBounds(bounds, {
+            padding: [80, 80],
+            maxZoom: 14,
+            duration: FLY_DURATION_SECONDS,
+            easeLinearity: 0.2
+        });
+        return true;
+    };
+
+    window.clearRegionSelection = function () {
+        if (selectedLayer) {
+            map.removeLayer(selectedLayer);
+            selectedLayer = null;
+        }
+        if (selectedMarker) {
+            map.removeLayer(selectedMarker);
+            selectedMarker = null;
+        }
+    };
+
+    window.resetCountryView = function (animate) {
+        if (animate) {
+            map.flyToBounds(nationalBounds, { padding: NATIONAL_PADDING, duration: RESET_DURATION_SECONDS });
+        } else {
+            fitCountry();
+        }
+    };
+
+    window.invalidateMapSize = handleResize;
+})();
+</script>
+</body>
+</html>

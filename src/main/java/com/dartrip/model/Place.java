@@ -24,5 +24,11 @@ public abstract class Place {
         return description;
     }
 
+    /** 화면에 표시할 장소 유형 이름(예: 맛집, 카페). */
+    public abstract String getCategoryLabel();
+
+    /** 유형별 상세 정보 원문(대표 메뉴, 특징, 관광지 유형, 체험 종류). */
+    public abstract String getDetail();
+
     public abstract String getRecommendationInfo();
 }

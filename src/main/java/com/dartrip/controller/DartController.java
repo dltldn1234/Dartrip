@@ -9,7 +9,12 @@ import com.dartrip.repository.RegionRepository;
 import com.dartrip.service.DartManager;
 import com.dartrip.service.RecommendationManager;
 import com.dartrip.util.DartFlightPath;
+import com.dartrip.util.PlaceDetailFormatter;
+import java.text.NumberFormat;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -27,6 +32,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -55,6 +61,18 @@ public final class DartController extends BorderPane {
     private static final double HOVER_SCALE = 1.03;
     private static final double SIDE_PANEL_WIDTH = 380;
     private static final int RECOMMENDATION_LIMIT = 30;
+    private static final String RECOMMENDATION_TITLE = "추천 장소";
+    private static final String DEFAULT_BADGE_STYLE = "badge-default";
+    /** 장소 유형 이름별 배지 색 스타일 클래스. */
+    private static final Map<String, String> BADGE_STYLES = Map.of(
+            "관광지", "badge-tourist",
+            "맛집", "badge-restaurant",
+            "카페", "badge-cafe",
+            "놀거리", "badge-activity");
+    private static final List<String> GUIDE_STEPS = List.of(
+            "다트 던지기를 누르면 지도를 향해 다트가 날아가요.",
+            "다트가 꽂힌 읍·면·동이 오늘의 여행지예요.",
+            "여행 스타일과 장소 유형을 골라 가볼 곳을 추천받아요.");
 
     private final DartManager dartManager;
     private final RecommendationManager recommendationManager;
@@ -62,10 +80,12 @@ public final class DartController extends BorderPane {
     private final DartView dart = new DartView();
     private final Button throwButton = new Button("지도 준비 중...");
     private final Label statusChip = new Label();
+    private final Label resultEyebrow = new Label();
     private final Label resultTitle = new Label("오늘의 여행지를 정해볼까요?");
     private final Label resultSubtitle =
             new Label("지도를 마주 보고 다트를 던져 보세요. 꽂히는 곳이 오늘의 여행지예요.");
     private final VBox recommendationSection = new VBox(14);
+    private final String datasetSummary;
     private final Timeline idleBob = createIdleBob();
     private DartState state = DartState.IDLE;
     private Region selectedRegion;
@@ -78,6 +98,7 @@ public final class DartController extends BorderPane {
 
     public DartController(List<Region> regions) {
         PlaceRepository.populate(regions);
+        datasetSummary = summarizeDataset(regions);
         dartManager = new DartManager(regions);
         recommendationManager = new RecommendationManager(regions);
         buildLayout();
@@ -99,8 +120,12 @@ public final class DartController extends BorderPane {
         brand.getStyleClass().add("brand-label");
         Label tagline = new Label("찍히는 곳이 오늘의 여행지");
         tagline.getStyleClass().add("eyebrow-label");
-        HBox header = new HBox(14, brand, tagline);
-        header.setAlignment(Pos.BASELINE_LEFT);
+        Pane headerSpacer = new Pane();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        Label datasetChip = new Label(datasetSummary);
+        datasetChip.getStyleClass().add("dataset-chip");
+        HBox header = new HBox(14, brand, tagline, headerSpacer, datasetChip);
+        header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(18, 28, 14, 28));
         setTop(header);
 
@@ -110,16 +135,20 @@ public final class DartController extends BorderPane {
         setCenter(mapView);
 
         statusChip.getStyleClass().add("status-chip");
+        resultEyebrow.getStyleClass().add("result-eyebrow");
+        resultEyebrow.setWrapText(true);
+        showEyebrow("");
         resultTitle.getStyleClass().add("result-title");
         resultTitle.setWrapText(true);
         resultTitle.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         resultSubtitle.getStyleClass().add("result-subtitle");
         resultSubtitle.setWrapText(true);
+        resultSubtitle.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         throwButton.getStyleClass().add("throw-button");
         throwButton.setMaxWidth(Double.MAX_VALUE);
         throwButton.setDefaultButton(true);
         addHoverLift(throwButton);
-        VBox resultCard = new VBox(10, statusChip, resultTitle, resultSubtitle, throwButton);
+        VBox resultCard = new VBox(10, statusChip, resultEyebrow, resultTitle, resultSubtitle, throwButton);
         resultCard.getStyleClass().add("result-card");
         VBox.setMargin(throwButton, new Insets(8, 0, 0, 0));
 
@@ -154,6 +183,7 @@ public final class DartController extends BorderPane {
         mapView.setDart(dart);
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
+        showEyebrow("");
         setResultText("조준하는 중...", "숨을 고르고, 지도를 향해 던집니다.");
         showRecommendationPlaceholder();
 
@@ -181,6 +211,7 @@ public final class DartController extends BorderPane {
         renderHeldDart();
         throwButton.setDisable(false);
         throwButton.setText("다트 던지기");
+        showEyebrow("");
         setResultText("다시 시도해 주세요", "목적지를 준비하지 못했습니다.");
     }
 
@@ -264,8 +295,10 @@ public final class DartController extends BorderPane {
     private void revealResult() {
         state = DartState.RESULT;
         updateStatus();
-        setResultText("오늘의 여행지는 " + selectedRegion.getName() + "!",
-                "여행 스타일과 장소 유형을 골라 추천을 살펴보세요.");
+        showEyebrow(selectedRegion.getParentName());
+        setResultText(selectedRegion.getLocalName() + "에 꽂혔어요!",
+                "오늘의 여행지예요. 여행 스타일과 장소 유형을 골라 가볼 곳을 살펴보세요.");
+        fadeUp(resultEyebrow, Duration.ZERO);
         fadeUp(resultTitle, Duration.ZERO);
         fadeUp(resultSubtitle, CARD_STAGGER);
         throwButton.setDisable(false);
@@ -283,21 +316,24 @@ public final class DartController extends BorderPane {
         HBox filters = new HBox(10, labeledField("장소 유형", categoryPicker),
                 labeledField("여행 스타일", stylePicker));
 
+        Label countLabel = new Label();
+        countLabel.getStyleClass().add("count-chip");
         VBox cards = new VBox(10);
         cards.getStyleClass().add("recommendation-list");
-        refreshRecommendationCards(cards, categoryPicker.getValue(), stylePicker.getValue());
+        refreshRecommendationCards(cards, countLabel, categoryPicker.getValue(), stylePicker.getValue());
         categoryPicker.valueProperty().addListener((observable, oldValue, newValue) ->
-                refreshRecommendationCards(cards, newValue, stylePicker.getValue()));
+                refreshRecommendationCards(cards, countLabel, newValue, stylePicker.getValue()));
         stylePicker.valueProperty().addListener((observable, oldValue, newValue) ->
-                refreshRecommendationCards(cards, categoryPicker.getValue(), newValue));
+                refreshRecommendationCards(cards, countLabel, categoryPicker.getValue(), newValue));
 
         ScrollPane scrollPane = new ScrollPane(cards);
         scrollPane.setFitToWidth(true);
         scrollPane.getStyleClass().add("recommendation-scroll");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
-        Label sectionTitle = new Label(selectedRegion.getName() + " 추천 장소");
-        sectionTitle.getStyleClass().add("section-title");
-        sectionTitle.setWrapText(true);
+        Label sectionLabel = new Label(RECOMMENDATION_TITLE);
+        sectionLabel.getStyleClass().add("section-title");
+        HBox sectionTitle = new HBox(8, sectionLabel, countLabel);
+        sectionTitle.setAlignment(Pos.CENTER_LEFT);
         Label dataAttribution = new Label(
                 "© OpenStreetMap 기여자 · 추천 장소 데이터 ODbL 1.0 · openstreetmap.org/copyright");
         dataAttribution.getStyleClass().add("map-attribution");
@@ -316,11 +352,13 @@ public final class DartController extends BorderPane {
         return box;
     }
 
-    private void refreshRecommendationCards(VBox cards,
+    private void refreshRecommendationCards(VBox cards, Label countLabel,
             RecommendationManager.Category category, TravelStyle style) {
         cards.getChildren().clear();
         List<Place> places = recommendationManager.recommend(
                 selectedRegion, category, style, RECOMMENDATION_LIMIT);
+        countLabel.setText(places.size() + "곳");
+        countLabel.setVisible(!places.isEmpty());
         if (places.isEmpty()) {
             Label emptyState = new Label(
                     "조건에 맞는 장소 정보가 아직 없습니다.\n다른 유형이나 스타일을 골라 보세요.");
@@ -337,27 +375,68 @@ public final class DartController extends BorderPane {
         }
     }
 
+    /** 유형 배지와 한글 상세 → 이름 → (있을 때만) 설명·주소 순서의 장소 카드. */
     private Node createPlaceCard(Place place) {
+        Label badge = new Label(place.getCategoryLabel());
+        badge.getStyleClass().addAll("category-badge",
+                BADGE_STYLES.getOrDefault(place.getCategoryLabel(), DEFAULT_BADGE_STYLE));
+        HBox meta = new HBox(8, badge);
+        meta.setAlignment(Pos.CENTER_LEFT);
+        PlaceDetailFormatter.formatDetail(place.getDetail()).ifPresent(detail -> {
+            Label detailLabel = new Label(detail);
+            detailLabel.getStyleClass().add("place-meta");
+            meta.getChildren().add(detailLabel);
+        });
         Label placeName = new Label(place.getName());
         placeName.getStyleClass().add("place-title");
-        Label info = new Label(place.getRecommendationInfo());
-        info.getStyleClass().add("place-meta");
-        Label description = new Label(place.getDescription());
-        Label address = new Label(place.getAddress());
-        address.getStyleClass().add("place-address");
-        VBox card = new VBox(6, placeName, info, description, address);
+        VBox card = new VBox(6, meta, placeName);
+        addOptionalLine(card, PlaceDetailFormatter.meaningfulText(place.getDescription()), "place-description");
+        addOptionalLine(card, PlaceDetailFormatter.meaningfulText(place.getAddress()), "place-address");
         card.getStyleClass().add("place-card");
         addHoverLift(card);
         return card;
     }
 
+    private static void addOptionalLine(VBox card, Optional<String> text, String styleClass) {
+        text.ifPresent(value -> {
+            Label line = new Label(value);
+            line.getStyleClass().add(styleClass);
+            card.getChildren().add(line);
+        });
+    }
+
+    /** 결과가 나오기 전: 이용 방법 3단계 안내. */
     private void showRecommendationPlaceholder() {
-        Label hint = new Label("다트가 꽂히면 그 동네의 관광지·맛집·카페·놀거리를 여기에서 보여 드려요.");
-        hint.getStyleClass().add("placeholder-text");
-        hint.setWrapText(true);
-        VBox placeholder = new VBox(hint);
+        Label heading = new Label("이렇게 즐겨요");
+        heading.getStyleClass().add("guide-heading");
+        VBox placeholder = new VBox(12, heading);
+        for (int index = 0; index < GUIDE_STEPS.size(); index++) {
+            Label number = new Label(String.valueOf(index + 1));
+            number.getStyleClass().add("guide-number");
+            number.setMinSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+            Label text = new Label(GUIDE_STEPS.get(index));
+            text.getStyleClass().add("placeholder-text");
+            text.setWrapText(true);
+            HBox step = new HBox(10, number, text);
+            step.setAlignment(Pos.TOP_LEFT);
+            placeholder.getChildren().add(step);
+        }
         placeholder.getStyleClass().add("placeholder-card");
         recommendationSection.getChildren().setAll(placeholder);
+    }
+
+    private static String summarizeDataset(List<Region> regions) {
+        long placeCount = regions.stream().mapToLong(region -> region.getPlaces().size()).sum();
+        NumberFormat format = NumberFormat.getIntegerInstance(Locale.KOREA);
+        return "전국 " + format.format(regions.size()) + "개 읍·면·동 · 장소 "
+                + format.format(placeCount) + "곳";
+    }
+
+    private void showEyebrow(String text) {
+        resultEyebrow.setText(text);
+        boolean visible = !text.isEmpty();
+        resultEyebrow.setVisible(visible);
+        resultEyebrow.setManaged(visible);
     }
 
     /** 대기 중 손에 쥔 다트가 숨 쉬듯 살짝 오르내린다. */
@@ -392,10 +471,10 @@ public final class DartController extends BorderPane {
 
     private void updateStatus() {
         statusChip.setText(switch (state) {
-            case IDLE -> "READY";
-            case PREPARING -> "AIMING";
-            case FLYING -> "IN FLIGHT";
-            case IMPACT, RESULT -> "BULLSEYE";
+            case IDLE -> "준비 완료";
+            case PREPARING -> "조준 중";
+            case FLYING -> "비행 중";
+            case IMPACT, RESULT -> "명중!";
         });
         statusChip.getStyleClass().removeAll("status-active", "status-hit");
         if (state == DartState.PREPARING || state == DartState.FLYING) {

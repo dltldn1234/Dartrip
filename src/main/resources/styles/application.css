@@ -15,6 +15,16 @@
     -fx-text-fill: #7d857f;
 }
 
+.dataset-chip {
+    -fx-font-size: 11px;
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: rgba(255, 255, 255, 0.7);
+    -fx-background-radius: 999px;
+    -fx-border-color: #e3e5df;
+    -fx-border-radius: 999px;
+    -fx-padding: 5px 12px;
+}
+
 /* ---------- 지도 패널 (벽에 걸린 웹 지도) ---------- */
 .map-panel {
     -fx-background-color: radial-gradient(center 50% 45%, radius 75%, #e4f0f4 0%, #cfe0e8 70%, #bfd3dd 100%);
@@ -67,6 +77,12 @@
     -fx-background-color: #ffe5dd;
 }
 
+.result-eyebrow {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #8a938e;
+}
+
 .result-title {
     -fx-font-size: 24px;
     -fx-font-weight: bold;
@@ -108,8 +124,27 @@
 
 .placeholder-text {
     -fx-font-size: 13px;
-    -fx-text-fill: #7d857f;
+    -fx-text-fill: #5f6b66;
     -fx-line-spacing: 3px;
+}
+
+.guide-heading {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1d2b27;
+}
+
+.guide-number {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #e0482a;
+    -fx-background-color: #ffe9e2;
+    -fx-background-radius: 999px;
+    -fx-alignment: center;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-pref-width: 22px;
+    -fx-pref-height: 22px;
 }
 
 /* ---------- 추천 ---------- */
@@ -117,6 +152,15 @@
     -fx-font-size: 17px;
     -fx-font-weight: bold;
     -fx-text-fill: #1d2b27;
+}
+
+.count-chip {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: #e8ebe6;
+    -fx-background-radius: 999px;
+    -fx-padding: 2px 8px;
 }
 
 .field-label {
@@ -172,9 +216,47 @@
 }
 
 .place-card .place-meta {
-    -fx-font-size: 11px;
-    -fx-text-fill: #e0482a;
+    -fx-font-size: 12px;
+    -fx-text-fill: #6f7a75;
+}
+
+.place-card .place-description {
+    -fx-font-size: 12px;
+    -fx-text-fill: #4d5e57;
+}
+
+/* 장소 유형 배지: 유형마다 다른 색으로 한눈에 구분한다. */
+.place-card .category-badge {
+    -fx-font-size: 10px;
     -fx-font-weight: bold;
+    -fx-background-radius: 999px;
+    -fx-padding: 2px 8px;
+    -fx-wrap-text: false;
+}
+
+.place-card .category-badge.badge-tourist {
+    -fx-text-fill: #1f6f5c;
+    -fx-background-color: #ddf3ec;
+}
+
+.place-card .category-badge.badge-restaurant {
+    -fx-text-fill: #b8341a;
+    -fx-background-color: #ffe5dd;
+}
+
+.place-card .category-badge.badge-cafe {
+    -fx-text-fill: #8a5a17;
+    -fx-background-color: #f8ecd8;
+}
+
+.place-card .category-badge.badge-activity {
+    -fx-text-fill: #3d55a8;
+    -fx-background-color: #e3e9fb;
+}
+
+.place-card .category-badge.badge-default {
+    -fx-text-fill: #5f6b66;
+    -fx-background-color: #eef0ec;
 }
 
 .place-card .place-address {

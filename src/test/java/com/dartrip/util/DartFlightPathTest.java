@@ -38,7 +38,25 @@ class DartFlightPathTest {
         for (int step = 0; step <= 4; step++) {
             DartFlightPath.Pose pose = path.at(step / 4.0);
             assertTrue(pose.tailScale() > pose.tipScale(), "꼬리 깃이 바늘보다 카메라에 가까워야 합니다.");
+            assertTrue(pose.depth(DartFlightPath.DART_LENGTH, 0, 0) < pose.depth(0, 0, 0));
         }
+    }
+
+    @Test
+    void localAxisProjectsOntoTipAndTail() {
+        DartFlightPath.Pose pose = path.at(0.4);
+        assertPoint(pose.tip(), pose.project(0, 0, 0));
+        assertPoint(pose.tail(), pose.project(DartFlightPath.DART_LENGTH, 0, 0));
+    }
+
+    @Test
+    void upOffsetPointsTowardTheTopOfTheScreen() {
+        DartFlightPath.Pose pose = path.at(0.3);
+        double along = DartFlightPath.DART_LENGTH;
+        Point center = pose.project(along, 0, 0);
+        Point up = pose.project(along, 0, 0.01);
+        Point down = pose.project(along, 0, -0.01);
+        assertTrue(up.y() < center.y() && center.y() < down.y(), "up 오프셋은 화면 위쪽이어야 합니다.");
     }
 
     @Test

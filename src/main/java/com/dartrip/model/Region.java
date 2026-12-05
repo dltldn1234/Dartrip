@@ -9,12 +9,18 @@ public final class Region {
     private static final double MAX_COORDINATE = 1.0;
 
     private final String name;
+    private final String code;
     private final double mapX;
     private final double mapY;
     private final List<Place> places;
 
     public Region(String name, double mapX, double mapY) {
+        this(name, name, mapX, mapY);
+    }
+
+    public Region(String name, String code, double mapX, double mapY) {
         this.name = ModelValidation.requireText(name, "name");
+        this.code = ModelValidation.requireText(code, "code");
         this.mapX = requireCoordinate(mapX, "mapX");
         this.mapY = requireCoordinate(mapY, "mapY");
         this.places = new ArrayList<>();
@@ -22,6 +28,10 @@ public final class Region {
 
     public String getName() {
         return name;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public double getMapX() {

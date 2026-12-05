@@ -15,67 +15,24 @@
     -fx-text-fill: #7d857f;
 }
 
-/* ---------- 지도 패널 (벽에 걸린 지도) ---------- */
+/* ---------- 지도 패널 (벽에 걸린 웹 지도) ---------- */
 .map-panel {
     -fx-background-color: radial-gradient(center 50% 45%, radius 75%, #e4f0f4 0%, #cfe0e8 70%, #bfd3dd 100%);
     -fx-background-radius: 18px;
     -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.16), 24, 0, 0, 8);
 }
 
-.map-land {
-    -fx-fill: #fbf8f0;
-    -fx-stroke: #8fa69c;
-    -fx-stroke-line-join: round;
-}
-
-.region-halo {
-    -fx-fill: rgba(240, 96, 63, 0.16);
-}
-
-.region-dot {
-    -fx-fill: #f0603f;
-    -fx-stroke: white;
-    -fx-stroke-width: 2px;
-}
-
-.region-label {
-    -fx-font-size: 12px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #24332e;
-    -fx-background-color: rgba(255, 255, 255, 0.92);
-    -fx-padding: 3px 8px;
+.map-loading-notice {
+    -fx-background-color: rgba(255, 255, 255, 0.94);
     -fx-background-radius: 999px;
-    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.14), 6, 0, 0, 2);
-}
-
-.region-marker.dimmed {
-    -fx-opacity: 0.45;
-}
-
-.region-marker.active .region-dot {
-    -fx-fill: #e0482a;
-}
-
-.region-marker.active .region-halo {
-    -fx-fill: rgba(240, 96, 63, 0.32);
-}
-
-.region-marker.active .region-label {
-    -fx-background-color: #1d2b27;
-    -fx-text-fill: white;
+    -fx-text-fill: #4d5e57;
+    -fx-padding: 10px 16px;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.14), 10, 0, 0, 3);
 }
 
 .impact-ring {
     -fx-stroke: #f0603f;
     -fx-stroke-width: 2.5px;
-}
-
-.map-attribution {
-    -fx-font-size: 10px;
-    -fx-text-fill: #4d5e57;
-    -fx-background-color: rgba(255, 255, 255, 0.78);
-    -fx-padding: 3px 8px;
-    -fx-background-radius: 999px;
 }
 
 /* ---------- 사이드 패널 ---------- */
@@ -232,4 +189,9 @@
     -fx-background-color: rgba(255, 255, 255, 0.6);
     -fx-background-radius: 14px;
     -fx-line-spacing: 3px;
+}
+
+.map-attribution {
+    -fx-font-size: 10px;
+    -fx-text-fill: #7d857f;
 }

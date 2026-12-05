@@ -6,17 +6,18 @@
 해당 지역의 관광지·맛집·카페·놀거리를 추천하는 JavaFX 데스크톱 프로젝트입니다.
 Java의 캡슐화·상속·다형성을 실제 도메인에 적용하며 개발합니다.
 
-현재 Phase 4 다트 인터랙션과 Phase 5 지역별 추천 화면을 구현했습니다. 지도는 Natural Earth
-대한민국 경계 및 OSM 행정 중심 좌표를 사용합니다. 지역별 검증된 장소 데이터는 아직 확보되지
-않아 추천 화면이 빈 상태를 명시하며, 지도 출처·라이선스는 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를
-참조하세요. Phase 6 자동 코스 생성은 별도 변경에서 진행합니다.
+현재 Phase 4 전국 지도·다트 인터랙션과 Phase 5 지역별 추천을 구현했습니다. 전국 행정동
+경계와 실제 장소 데이터가 포함되며, 장소 데이터는 OSM 커뮤니티 정보와 공개 관광·체험
+자료를 결합합니다. 출처·라이선스·범위 제한은 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를
+참조하세요. 장소 정보는 전국에서 완전하지 않으며, 확인되지 않은 가격·평점은 표시하지 않습니다.
+Phase 6 자동 코스 생성은 별도 변경에서 진행합니다.
 
 ## 기술 스택
 
 | 항목 | 버전 / 구성 |
 | --- | --- |
 | Java | 21 toolchain, `--release 21`, UTF-8 |
-| GUI | JavaFX 21.0.13 (`javafx.controls`) |
+| GUI | JavaFX 21.0.13 (`javafx.controls`, `javafx.web`) |
 | 빌드 | Gradle 9.7.1 Wrapper, Groovy DSL |
 | JavaFX Gradle 플러그인 | 0.1.0 |
 | 테스트 | JUnit Jupiter 5.14.4 |
@@ -45,11 +46,15 @@ java -version
 Windows에서는 `gradlew.bat`를 사용합니다. `run`은 데스크톱 GUI 세션이 필요하며
 창을 닫으면 종료됩니다. 창의 기본 Scene 크기는 1200 × 800이고 타이틀 바를
 포함한 OS 외곽 크기는 조금 다를 수 있습니다. 최소 창 크기는 600 × 400입니다.
-지도 벡터와 지역 마커는 창 크기에 맞춰 비율을 유지하며 다시 배치됩니다.
+지도와 행정구역 오버레이는 창 크기에 맞춰 다시 배치됩니다.
 
 ## 추천 (Phase 5)
 
-`RecommendationManager`는 `List<Place>` 다형성을 사용해 유형별 필터와 결정적인 스타일 점수를 적용합니다. 먹방은 음식점, 힐링은 카페·관광지, 관광은 관광지, 액티비티는 체험 장소를 우선하며 동점은 장소명순입니다. 실제 장소 데이터는 아직 검증된 출처를 확보하지 못해 비워 두었으며 UI도 이를 명확히 안내합니다. 임의의 명소·주소·가격은 넣지 않습니다.
+`PlaceRepository`는 `places.tsv`를 지역 코드에 맞춰 불러오고, `RecommendationManager`는
+`List<Place>` 다형성으로 유형을 필터링합니다. 음식·힐링·관광·액티비티 스타일은 해당
+유형을 우선하고 동점은 이름순으로 표시합니다. OSM은 커뮤니티 데이터라 누락되거나 최신이
+아닐 수 있고, 공식 관광·농어촌 체험 데이터도 전체 영업 장소를 열거하지 않습니다.
+따라서 장소가 없는 지역은 빈 상태로 알리고, 임의 장소·주소·가격·평점은 만들지 않습니다.
 
 ## IntelliJ IDEA
 
@@ -71,10 +76,10 @@ IntelliJ가 만든 이전 예제로 Java 21 Gradle 빌드에서 제외되며 실
 ./gradlew test
 ```
 
-결과는 `build/reports/tests/test/index.html`에서 확인합니다. 도메인 테스트는
-GUI나 외부망 없이 입력 검증, 목록 보호, 상속 및 다형성 동작을 검사합니다.
-기존 리소스 테스트는 CSS가 런타임 classpath에 포함되고 읽을 수 있는지 검사합니다.
-실제 GUI 렌더링은 별도로 `run`하여 확인해야 합니다.
+결과는 `build/reports/tests/test/index.html`에서 확인합니다. 도메인·리포지토리 테스트는
+GUI나 외부망 없이 모델 검증, 다형성, 전국 지역 데이터, 장소 카탈로그 로딩을 검사합니다.
+`tools/test_import_place_data.py`는 좌표 배정과 데이터 분류를 확인합니다. 실제 GUI 렌더링은
+별도로 `run`하여 확인해야 합니다.
 
 `.github/workflows/ci.yml`은 PR과 main push에서 Temurin 21을 설정하고 Wrapper
 JAR 검증, Gradle 캐시, `clean build`를 수행합니다. `build`에는 JUnit 테스트가
@@ -95,26 +100,30 @@ Dartrip/
 ├── settings.gradle
 ├── gradlew / gradlew.bat
 ├── gradle/wrapper/
-├── src/Main.java                      # 보존된 기존 예제, 빌드 제외
-└── src/
-    ├── main/
-    │   ├── java/com/dartrip/
-    │   │   ├── MainApp.java
-    │   │   ├── controller/
-    │   │   ├── model/                 # Region, Place와 네 장소 유형, 내부 검증 도구
-    │   │   ├── service/
-    │   │   ├── repository/
-    │   │   └── util/
-    │   └── resources/
-    │       ├── images/
-    │       ├── styles/application.css
-    │       └── data/
-    └── test/java/com/dartrip/
-        ├── ApplicationResourceTest.java
-        └── model/
-            ├── RegionTest.java
-            ├── PlaceTest.java
-            └── PlacePolymorphismTest.java
+├── src/
+│   ├── Main.java                       # 보존된 기존 예제, 빌드 제외
+│   ├── main/
+│   │   ├── java/com/dartrip/
+│   │   │   ├── MainApp.java
+│   │   │   ├── controller/
+│   │   │   ├── model/                  # Region, Place와 장소 유형
+│   │   │   ├── service/
+│   │   │   ├── repository/
+│   │   │   └── util/
+│   │   └── resources/
+│   │       ├── images/
+│   │       ├── styles/application.css
+│   │       ├── maps/                   # 로컬 Leaflet + 지도 템플릿
+│   │       └── data/                   # 경계·전국 지역·추천 장소
+│   └── test/java/com/dartrip/
+│       ├── component/
+│       ├── repository/
+│       ├── service/
+│       └── util/
+└── tools/
+    ├── import_place_data.py
+    ├── requirements-data.txt
+    └── test_import_place_data.py
 ```
 
 빈 예정 패키지와 리소스 디렉터리만 `.gitkeep`으로 유지합니다.
@@ -200,15 +209,15 @@ for (Place place : region.getPlaces()) {
 ./gradlew test --tests 'com.dartrip.model.*'
 ```
 
-## Phase 4 지도·다트 구현 범위
+## 전국 지도·다트·추천 구현 범위
 
-`RegionRepository`는 서울·부산·광주·여수·제주를 제공하며, `DartManager`는
-주입 가능한 `RandomGenerator`로 지역 객체를 선택하고 직전 지역을 제외합니다.
-`MapCoordinateConverter`는 정규화 좌표를 비율 보존 bounds로 옮깁니다.
-`MapView`는 Natural Earth 10m Admin-0 Countries v5.1.2에서 추출·단순화한 대한민국 경계를
-JavaFX `SVGPath`로 렌더링합니다. `KoreaMapProjection`은 경계 extent와 위도 보정 비율을
-제공하고, 지역 마커는 OSM Nominatim 행정 중심 좌표를 사용합니다. 라이선스·변환 절차는
-[MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)에 기록했습니다.
+`RegionRepository`는 행정동 경계 리소스와 대응하는 전국 3,558개 지역 코드를 제공합니다.
+`DartManager`는 주입 가능한 `RandomGenerator`로 지역을 고르고 직전 지역의 연속 선택을
+피합니다. `MapView`는 JavaFX `WebView`에 로컬 Leaflet을 로드해 전국 범위의 OpenStreetMap
+도로 지도를 고정 표시합니다. 전체 행정경계는 한꺼번에 그리지 않고, 다트가 고른 지역 경계만
+선택 결과로 표시합니다. 지도 타일은 인터넷 연결이 필요합니다.
 
-이 지도는 도로·경로·관광지 위치를 제공하지 않으며 국가 경계와 도시 중심 위치가 일반화되어
-있습니다. 장소 데이터·외부 API·DB는 검증된 출처와 데이터가 확보될 때까지 빈 상태로 둡니다.
+`tools/import_place_data.py`는 공식 관광지·농어촌체험휴양마을 표준자료와 Geofabrik의
+대한민국 OSM 추출본에서 이름 있는 POI를 가져와 행정동 경계에 매칭하고 `places.tsv`를
+만듭니다. 데이터 가져오기 도구는 `tools/requirements-data.txt`에 별도 Python 의존성을
+고정합니다. 변환·라이선스·갱신 범위는 [MAP_DATA_LICENSE.md](MAP_DATA_LICENSE.md)를 참조하세요.

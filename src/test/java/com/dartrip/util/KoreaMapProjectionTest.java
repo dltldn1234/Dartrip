@@ -15,6 +15,14 @@ class KoreaMapProjectionTest {
     }
 
     @Test
+    void convertsNormalizedMapCoordinatesBackToLongitudeAndLatitude() {
+        var seoul = KoreaMapProjection.toNormalized(126.9782914, 37.5666791);
+
+        assertEquals(new MapCoordinateConverter.Point(126.9782914, 37.5666791),
+                KoreaMapProjection.toGeographic(seoul.x(), seoul.y()));
+    }
+
+    @Test
     void projectsSeoulWithinItsExpectedGeographicPosition() {
         var seoul = KoreaMapProjection.toNormalized(126.9782914, 37.5666791);
 

@@ -44,8 +44,11 @@ class DartManagerTest {
     }
 
     @Test
-    void providesInitialTravelRegions() {
-        assertEquals(List.of("서울", "부산", "광주", "여수", "제주"),
-                RegionRepository.defaultRegions().stream().map(Region::getName).toList());
+    void usesNationwideAdministrativeRegionsAsInitialDartChoices() {
+        List<Region> regions = RegionRepository.defaultRegions();
+
+        assertEquals(3558, regions.size());
+        assertTrue(regions.stream().anyMatch(region -> region.getCode().equals("1111053000")));
+        assertTrue(regions.stream().anyMatch(region -> region.getName().startsWith("제주특별자치도")));
     }
 }

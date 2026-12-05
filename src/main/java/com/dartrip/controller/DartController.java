@@ -4,16 +4,18 @@ import com.dartrip.component.MapView;
 import com.dartrip.model.Place;
 import com.dartrip.model.Region;
 import com.dartrip.model.TravelStyle;
-import com.dartrip.service.RecommendationManager;
+import com.dartrip.repository.PlaceRepository;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.service.DartManager;
+import com.dartrip.service.RecommendationManager;
 import com.dartrip.util.DartFlightPath;
-import com.dartrip.util.MapCoordinateConverter.Point;
 import java.util.List;
 import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.PauseTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
@@ -39,10 +41,11 @@ public final class DartController extends BorderPane {
     private static final Duration IDLE_BOB = Duration.millis(1400);
     private static final double IDLE_BOB_PX = 5;
     private static final Duration WOBBLE = Duration.millis(520);
-    private static final double WOBBLE_PX = 7;
+    private static final double WOBBLE_RADIANS = 0.16;
     private static final double WOBBLE_CYCLES = 4.5;
     private static final double WOBBLE_DECAY = 4.0;
     private static final double NANOS_PER_MILLI = 1_000_000;
+    private static final Duration DART_HANDOFF = Duration.millis(220);
     private static final Duration REVEAL = Duration.millis(420);
     private static final double REVEAL_SHIFT_PX = 12;
     private static final Interpolator EASE_OUT_EXPO = Interpolator.SPLINE(0.2, 0.8, 0.2, 1);
@@ -57,7 +60,7 @@ public final class DartController extends BorderPane {
     private final RecommendationManager recommendationManager;
     private final MapView mapView = new MapView();
     private final DartView dart = new DartView();
-    private final Button throwButton = new Button("다트 던지기");
+    private final Button throwButton = new Button("지도 준비 중...");
     private final Label statusChip = new Label();
     private final Label resultTitle = new Label("오늘의 여행지를 정해볼까요?");
     private final Label resultSubtitle =
@@ -74,10 +77,16 @@ public final class DartController extends BorderPane {
     }
 
     public DartController(List<Region> regions) {
+        PlaceRepository.populate(regions);
         dartManager = new DartManager(regions);
         recommendationManager = new RecommendationManager(regions);
         buildLayout();
         throwButton.setOnAction(event -> throwDart());
+        throwButton.setDisable(true);
+        mapView.setOnMapReady(() -> {
+            throwButton.setDisable(false);
+            throwButton.setText("다트 던지기");
+        });
         mapView.widthProperty().addListener((observable, oldValue, newValue) -> redrawDart());
         mapView.heightProperty().addListener((observable, oldValue, newValue) -> redrawDart());
         mapView.setDart(dart);
@@ -103,6 +112,7 @@ public final class DartController extends BorderPane {
         statusChip.getStyleClass().add("status-chip");
         resultTitle.getStyleClass().add("result-title");
         resultTitle.setWrapText(true);
+        resultTitle.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         resultSubtitle.getStyleClass().add("result-subtitle");
         resultSubtitle.setWrapText(true);
         throwButton.getStyleClass().add("throw-button");
@@ -140,6 +150,7 @@ public final class DartController extends BorderPane {
         selectedRegion = null;
         mapView.clearSelection();
         mapView.clearDart();
+        dart.setOpacity(1);
         mapView.setDart(dart);
         throwButton.setDisable(true);
         throwButton.setText("던지는 중...");
@@ -150,17 +161,27 @@ public final class DartController extends BorderPane {
             selectedRegion = dartManager.selectRegion();
             state = DartState.PREPARING;
             updateStatus();
-            playWindUp();
-        } catch (RuntimeException exception) {
-            stopAnimations();
-            selectedRegion = null;
-            state = DartState.IDLE;
-            updateStatus();
             renderHeldDart();
-            throwButton.setDisable(false);
-            throwButton.setText("다트 던지기");
-            setResultText("다시 시도해 주세요", "목적지를 준비하지 못했습니다.");
+            // 확대된 지도가 전국 보기로 돌아온 뒤에 목표 좌표를 계산해야 정확히 꽂힌다.
+            PauseTransition waitForMap = new PauseTransition(mapView.resetMap());
+            waitForMap.setOnFinished(event -> playWindUp());
+            play(waitForMap);
+        } catch (RuntimeException exception) {
+            recoverFromFailure();
         }
+    }
+
+    private void recoverFromFailure() {
+        stopAnimations();
+        selectedRegion = null;
+        state = DartState.IDLE;
+        updateStatus();
+        dart.setOpacity(1);
+        mapView.setDart(dart);
+        renderHeldDart();
+        throwButton.setDisable(false);
+        throwButton.setText("다트 던지기");
+        setResultText("다시 시도해 주세요", "목적지를 준비하지 못했습니다.");
     }
 
     /** 던지기 직전 손을 뒤로 당겼다가 놓는 동작. */
@@ -175,22 +196,26 @@ public final class DartController extends BorderPane {
             state = DartState.FLYING;
             updateStatus();
             setResultText("목적지를 향해 날아가는 중", "어디에 꽂힐까요?");
-            startFlight();
+            try {
+                startFlight(currentPath());
+            } catch (RuntimeException exception) {
+                recoverFromFailure();
+            }
         });
         play(windUp);
     }
 
-    private void startFlight() {
+    private void startFlight(DartFlightPath path) {
         long startedAt = System.nanoTime();
         Timeline flight = new Timeline();
         flight.getKeyFrames().add(new KeyFrame(FRAME, event -> {
             double progress = Math.min(1.0, (double) (System.nanoTime() - startedAt) / FLIGHT_NANOS);
             double spin = FLIGHT_SPIN_DEGREES * progress;
-            dart.render(currentPath().at(progress), spin, 0);
+            dart.render(path.at(progress), spin, 0);
             if (progress >= 1.0) {
                 flight.stop();
                 landedSpin = spin;
-                beginImpact();
+                beginImpact(path.at(1));
             }
         }));
         flight.setCycleCount(Animation.INDEFINITE);
@@ -198,7 +223,7 @@ public final class DartController extends BorderPane {
     }
 
     /** 꽂힌 다트가 감쇠 진동하며 떨리는 동안 지도에 물결과 흔들림을 준다. */
-    private void beginImpact() {
+    private void beginImpact(DartFlightPath.Pose landed) {
         state = DartState.IMPACT;
         updateStatus();
         long startedAt = System.nanoTime();
@@ -206,18 +231,34 @@ public final class DartController extends BorderPane {
         Timeline wobble = new Timeline();
         wobble.getKeyFrames().add(new KeyFrame(FRAME, event -> {
             double progress = Math.min(1.0, (System.nanoTime() - startedAt) / wobbleNanos);
-            double offset = WOBBLE_PX * Math.exp(-WOBBLE_DECAY * progress)
+            double angle = WOBBLE_RADIANS * Math.exp(-WOBBLE_DECAY * progress)
                     * Math.sin(2 * Math.PI * WOBBLE_CYCLES * progress) * (1.0 - progress);
-            dart.render(currentPath().at(1), landedSpin, offset);
+            dart.render(landed, landedSpin, angle);
             if (progress >= 1.0) {
                 wobble.stop();
-                mapView.highlight(selectedRegion);
-                revealResult();
+                handOffToMap();
             }
         }));
         wobble.setCycleCount(Animation.INDEFINITE);
-        mapView.impactAnimation(mapView.targetFor(selectedRegion)).play();
+        mapView.impactAnimation(landed.tip()).play();
         play(wobble);
+    }
+
+    /** JavaFX 다트를 지우고 같은 자리의 웹 지도 마커로 넘긴 뒤 해당 지역으로 확대한다. */
+    private void handOffToMap() {
+        try {
+            mapView.highlight(selectedRegion);
+        } catch (RuntimeException exception) {
+            recoverFromFailure();
+            return;
+        }
+        FadeTransition fade = new FadeTransition(DART_HANDOFF, dart);
+        fade.setToValue(0);
+        fade.setOnFinished(event -> {
+            mapView.clearDart();
+            revealResult();
+        });
+        play(fade);
     }
 
     private void revealResult() {
@@ -256,7 +297,12 @@ public final class DartController extends BorderPane {
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
         Label sectionTitle = new Label(selectedRegion.getName() + " 추천 장소");
         sectionTitle.getStyleClass().add("section-title");
-        recommendationSection.getChildren().setAll(sectionTitle, filters, scrollPane);
+        sectionTitle.setWrapText(true);
+        Label dataAttribution = new Label(
+                "© OpenStreetMap 기여자 · 추천 장소 데이터 ODbL 1.0 · openstreetmap.org/copyright");
+        dataAttribution.getStyleClass().add("map-attribution");
+        dataAttribution.setWrapText(true);
+        recommendationSection.getChildren().setAll(sectionTitle, filters, scrollPane, dataAttribution);
         fadeUp(sectionTitle, CARD_STAGGER.multiply(2));
         fadeUp(filters, CARD_STAGGER.multiply(3));
     }
@@ -277,7 +323,7 @@ public final class DartController extends BorderPane {
                 selectedRegion, category, style, RECOMMENDATION_LIMIT);
         if (places.isEmpty()) {
             Label emptyState = new Label(
-                    "조건에 맞는 검증된 장소 정보가 아직 없습니다.\n다른 유형이나 스타일을 골라 보세요.");
+                    "조건에 맞는 장소 정보가 아직 없습니다.\n다른 유형이나 스타일을 골라 보세요.");
             emptyState.getStyleClass().add("empty-state");
             emptyState.setWrapText(true);
             cards.getChildren().add(emptyState);
@@ -306,7 +352,7 @@ public final class DartController extends BorderPane {
     }
 
     private void showRecommendationPlaceholder() {
-        Label hint = new Label("다트가 꽂히면 그 지역의 관광지·맛집·카페·놀거리를 여기에서 보여 드려요.");
+        Label hint = new Label("다트가 꽂히면 그 동네의 관광지·맛집·카페·놀거리를 여기에서 보여 드려요.");
         hint.getStyleClass().add("placeholder-text");
         hint.setWrapText(true);
         VBox placeholder = new VBox(hint);
@@ -326,20 +372,15 @@ public final class DartController extends BorderPane {
     }
 
     private void redrawDart() {
-        if (mapView.getWidth() <= 0 || mapView.getHeight() <= 0) {
-            return;
-        }
-        if (state == DartState.IDLE || state == DartState.PREPARING) {
+        if (mapView.getWidth() > 0 && mapView.getHeight() > 0
+                && (state == DartState.IDLE || state == DartState.PREPARING)) {
             renderHeldDart();
-        } else if (state == DartState.RESULT && selectedRegion != null) {
-            dart.render(currentPath().at(1), landedSpin, 0);
         }
     }
 
-    /** 손에 쥔 다트. 대기 중에는 지도 중앙을, 조준 중에는 목적지를 겨눈다. */
+    /** 손에 쥔 다트. 지도 중앙을 겨눈다. */
     private void renderHeldDart() {
-        Point aim = selectedRegion == null ? mapView.viewCenter() : mapView.targetFor(selectedRegion);
-        DartFlightPath held = new DartFlightPath(mapView.launchPoint(), aim,
+        DartFlightPath held = new DartFlightPath(mapView.launchPoint(), mapView.viewCenter(),
                 mapView.viewCenter(), mapView.focalLength());
         dart.render(held.at(0), 0, 0);
     }

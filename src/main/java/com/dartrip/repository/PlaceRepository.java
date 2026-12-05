@@ -14,8 +14,12 @@ import java.util.Objects;
 public final class PlaceRepository {
 
     private static final String PLACE_DATA_PATH = "/data/places.tsv";
-    private static final String PLACE_DATA_HEADER =
+    private static final String BASE_HEADER =
             "regionCode\tcategory\tname\taddress\tdescription\tdetail\tsource";
+    /** 좌표 열이 붙은 현재 형식. 좌표가 없던 이전 형식도 계속 읽는다. */
+    private static final String LOCATED_HEADER = BASE_HEADER + "\tlatitude\tlongitude";
+    private static final int BASE_COLUMNS = 7;
+    private static final int LOCATED_COLUMNS = 9;
 
     private PlaceRepository() {
     }
@@ -35,7 +39,12 @@ public final class PlaceRepository {
                      "Required recommendation place data is missing.");
                 var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
             String header = reader.readLine();
-            if (!PLACE_DATA_HEADER.equals(header)) {
+            int columns;
+            if (LOCATED_HEADER.equals(header)) {
+                columns = LOCATED_COLUMNS;
+            } else if (BASE_HEADER.equals(header)) {
+                columns = BASE_COLUMNS;
+            } else {
                 throw new IllegalStateException("Invalid recommendation place data header.");
             }
 
@@ -48,7 +57,7 @@ public final class PlaceRepository {
                     continue;
                 }
                 String[] fields = line.split("\\t", -1);
-                if (fields.length != 7) {
+                if (fields.length != columns) {
                     throw new IllegalStateException("Invalid recommendation place row at line " + lineNumber);
                 }
                 Region region = regionsByCode.get(fields[0]);
@@ -73,18 +82,33 @@ public final class PlaceRepository {
         return findByRegion(region).stream().filter(category::isInstance).toList();
     }
 
-    private static Place createPlace(String[] fields, int lineNumber) {
+    static Place createPlace(String[] fields, int lineNumber) {
         String name = fields[2];
         String address = fields[3];
         String description = fields[4];
         String detail = fields[5];
+        GeoPoint location = fields.length == LOCATED_COLUMNS ? parseLocation(fields, lineNumber) : null;
         return switch (fields[1]) {
-            case "TOURIST_SPOT" -> new TouristSpot(name, address, description, detail);
-            case "RESTAURANT" -> new Restaurant(name, address, description, detail);
-            case "CAFE" -> new Cafe(name, address, description, detail);
-            case "ACTIVITY" -> new ActivitySpot(name, address, description, detail);
+            case "TOURIST_SPOT" -> new TouristSpot(name, address, description, detail, location);
+            case "RESTAURANT" -> new Restaurant(name, address, description, detail, location);
+            case "CAFE" -> new Cafe(name, address, description, detail, location);
+            case "ACTIVITY" -> new ActivitySpot(name, address, description, detail, location);
             default -> throw new IllegalStateException(
                     "Unknown recommendation place category at line " + lineNumber + ": " + fields[1]);
         };
+    }
+
+    /** 좌표 칸이 비어 있으면 위치 없음으로, 숫자가 아니거나 범위를 벗어나면 데이터 오류로 본다. */
+    private static GeoPoint parseLocation(String[] fields, int lineNumber) {
+        String latitude = fields[BASE_COLUMNS];
+        String longitude = fields[BASE_COLUMNS + 1];
+        if (latitude.isBlank() || longitude.isBlank()) {
+            return null;
+        }
+        try {
+            return new GeoPoint(Double.parseDouble(latitude), Double.parseDouble(longitude));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalStateException("Invalid place coordinate at line " + lineNumber, exception);
+        }
     }
 }

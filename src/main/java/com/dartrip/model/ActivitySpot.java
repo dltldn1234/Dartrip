@@ -4,7 +4,12 @@ public final class ActivitySpot extends Place {
     private final String activityType;
 
     public ActivitySpot(String name, String address, String description, String activityType) {
-        super(name, address, description);
+        this(name, address, description, activityType, null);
+    }
+
+    /** @param location 지도 위치. 알 수 없으면 null */
+    public ActivitySpot(String name, String address, String description, String activityType, GeoPoint location) {
+        super(name, address, description, location);
         this.activityType = ModelValidation.requireText(activityType, "activityType");
     }
 

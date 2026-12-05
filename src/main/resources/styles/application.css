@@ -277,3 +277,86 @@
     -fx-font-size: 10px;
     -fx-text-fill: #7d857f;
 }
+
+/* ---------- 추천 장소 / 여행 코스 전환 탭 ---------- */
+.view-tabs {
+    -fx-background-color: #e8ebe6;
+    -fx-background-radius: 999px;
+    -fx-padding: 3px;
+}
+
+.view-tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 999px;
+    -fx-text-fill: #6f7a75;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 6px 14px;
+    -fx-cursor: hand;
+}
+
+.view-tab:hover {
+    -fx-text-fill: #1d2b27;
+}
+
+.view-tab:selected {
+    -fx-background-color: white;
+    -fx-text-fill: #1d2b27;
+    -fx-effect: dropshadow(gaussian, rgba(29, 43, 39, 0.12), 6, 0, 0, 2);
+}
+
+/* ---------- 여행 코스 타임라인 ---------- */
+.course-button {
+    -fx-background-color: #1d2b27;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 10px 16px;
+    -fx-background-radius: 12px;
+    -fx-cursor: hand;
+}
+
+.course-button:hover {
+    -fx-background-color: #2c3d38;
+}
+
+.course-timeline {
+    -fx-padding: 4px 6px 12px 4px;
+}
+
+.course-number {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-background-color: #e0482a;
+    -fx-background-radius: 999px;
+    -fx-alignment: center;
+    -fx-min-width: 24px;
+    -fx-min-height: 24px;
+    -fx-pref-width: 24px;
+    -fx-pref-height: 24px;
+}
+
+.course-connector {
+    -fx-background-color: #f2c4b8;
+    -fx-min-width: 2px;
+    -fx-pref-width: 2px;
+    -fx-max-width: 2px;
+}
+
+.course-slot {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b8341a;
+    -fx-padding: 3px 0 0 0;
+}
+
+.course-stop {
+    -fx-padding: 0 0 14px 0;
+}
+
+.course-note {
+    -fx-font-size: 11px;
+    -fx-text-fill: #7d857f;
+    -fx-line-spacing: 2px;
+}

@@ -3,7 +3,7 @@ import unittest
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
 
-from tools.import_place_data import Catalog, classify, clean
+from tools.import_place_data import FIELDS, Catalog, classify, clean
 
 
 class PlaceDataImportTest(unittest.TestCase):
@@ -28,6 +28,16 @@ class PlaceDataImportTest(unittest.TestCase):
 
         self.assertEqual("1111053000", catalog.region_for(126.5, 37.5))
         self.assertIsNone(catalog.region_for(128.0, 37.5))
+
+    def test_keeps_rounded_coordinates_with_each_place(self):
+        polygon = Polygon([(126.0, 37.0), (127.0, 37.0), (127.0, 38.0), (126.0, 38.0)])
+        catalog = Catalog([polygon], ["1111053000"], STRtree([polygon]))
+
+        catalog.add("1111053000", "CAFE", "테스트 카페", "", "", "", "OSM", 37.5123456, 126.9876543)
+
+        row = next(iter(catalog.rows.values()))
+        self.assertEqual(len(FIELDS), len(row))
+        self.assertEqual(("37.51235", "126.98765"), row[-2:])
 
 
 if __name__ == "__main__":

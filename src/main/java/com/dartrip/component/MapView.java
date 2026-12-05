@@ -1,5 +1,7 @@
 package com.dartrip.component;
 
+import com.dartrip.model.GeoPoint;
+import com.dartrip.model.Place;
 import com.dartrip.model.Region;
 import com.dartrip.repository.RegionRepository;
 import com.dartrip.util.KoreaMapProjection;
@@ -9,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.random.RandomGenerator;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
@@ -32,7 +35,7 @@ import javafx.util.Duration;
  * 전국 행정동 경계를 표시하는 OpenStreetMap 웹 지도 패널.
  * 지도 위에 1인칭 다트 레이어와 착탄 효과를 겹쳐 그린다.
  */
-public final class MapView extends Pane {
+public final class MapView extends Pane implements PlacePinBoard {
     private static final String MAP_TEMPLATE_PATH = "/maps/map.html";
     private static final String LEAFLET_CSS_PATH = "/maps/leaflet/leaflet.css";
     private static final String LEAFLET_JS_PATH = "/maps/leaflet/leaflet.js";
@@ -166,6 +169,46 @@ public final class MapView extends Pane {
                 .replace("\n", "\\n")
                 .replace(" ", "\\u2028")
                 .replace(" ", "\\u2029") + "\"";
+    }
+
+    @Override
+    public void showPins(List<Place> places, boolean numbered) {
+        if (!mapReady) {
+            return;
+        }
+        StringBuilder pins = new StringBuilder("[");
+        for (int index = 0; index < places.size(); index++) {
+            Place place = places.get(index);
+            Optional<GeoPoint> location = place.getLocation();
+            if (location.isEmpty()) {
+                continue;
+            }
+            if (pins.length() > 1) {
+                pins.append(',');
+            }
+            pins.append("{index:").append(index)
+                    .append(",lat:").append(location.get().latitude())
+                    .append(",lng:").append(location.get().longitude())
+                    .append(",name:").append(toJavaScriptString(place.getName()))
+                    .append(",category:").append(toJavaScriptString(place.getCategoryLabel()))
+                    .append('}');
+        }
+        pins.append(']');
+        webEngine.executeScript("window.showPlacePins(" + pins + "," + numbered + ")");
+    }
+
+    @Override
+    public void highlightPin(int index, boolean active) {
+        if (mapReady) {
+            webEngine.executeScript("window.highlightPlacePin(" + index + "," + active + ")");
+        }
+    }
+
+    @Override
+    public void clearPins() {
+        if (mapReady) {
+            webEngine.executeScript("window.clearPlacePins()");
+        }
     }
 
     public Point targetFor(Region region) {

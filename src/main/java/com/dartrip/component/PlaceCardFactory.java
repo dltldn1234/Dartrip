@@ -84,6 +84,12 @@ public final class PlaceCardFactory {
         });
     }
 
+    /** 카드에 마우스를 올리면 지도에서 같은 장소의 핀을 강조한다. */
+    public static void linkToPin(Node card, PlacePinBoard pinBoard, int index) {
+        card.hoverProperty().addListener((observable, wasHovered, hovered) ->
+                pinBoard.highlightPin(index, hovered));
+    }
+
     private static void makeOpenable(Node card, Runnable open) {
         card.setCursor(Cursor.HAND);
         card.setFocusTraversable(true);

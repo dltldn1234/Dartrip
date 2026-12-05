@@ -4,7 +4,12 @@ public final class TouristSpot extends Place {
     private final String attractionType;
 
     public TouristSpot(String name, String address, String description, String attractionType) {
-        super(name, address, description);
+        this(name, address, description, attractionType, null);
+    }
+
+    /** @param location 지도 위치. 알 수 없으면 null */
+    public TouristSpot(String name, String address, String description, String attractionType, GeoPoint location) {
+        super(name, address, description, location);
         this.attractionType = ModelValidation.requireText(attractionType, "attractionType");
     }
 

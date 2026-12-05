@@ -4,7 +4,12 @@ public final class Cafe extends Place {
     private final String specialty;
 
     public Cafe(String name, String address, String description, String specialty) {
-        super(name, address, description);
+        this(name, address, description, specialty, null);
+    }
+
+    /** @param location 지도 위치. 알 수 없으면 null */
+    public Cafe(String name, String address, String description, String specialty, GeoPoint location) {
+        super(name, address, description, location);
         this.specialty = ModelValidation.requireText(specialty, "specialty");
     }
 

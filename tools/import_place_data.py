@@ -19,7 +19,10 @@ from shapely.strtree import STRtree
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BOUNDARIES = PROJECT_ROOT / "src/main/resources/data/korea-administrative-boundaries.geojson"
 DEFAULT_OUTPUT = PROJECT_ROOT / "src/main/resources/data/places.tsv"
-FIELDS = ("regionCode", "category", "name", "address", "description", "detail", "source")
+FIELDS = ("regionCode", "category", "name", "address", "description", "detail", "source",
+          "latitude", "longitude")
+# 소수점 5자리(약 1m)면 지도 핀 위치로 충분하고 파일 크기를 줄일 수 있다.
+COORDINATE_DIGITS = 5
 DATA_GO_REFERER = "https://www.data.go.kr/"
 USER_AGENT = "Dartrip-place-catalog-import/1.0"
 
@@ -142,7 +145,7 @@ class Catalog:
                 return self.codes[idx]
         return None
 
-    def add(self, code, category, name, address, description, detail, source):
+    def add(self, code, category, name, address, description, detail, source, lat, lon):
         name = clean(name, 160)
         if not code or not name:
             self.stats[(source, "missing_region_or_name")] += 1
@@ -154,7 +157,8 @@ class Catalog:
         if key in self.rows:
             self.stats[(source, "duplicate")] += 1
             return
-        self.rows[key] = (code, category, name, address, description, detail, source)
+        self.rows[key] = (code, category, name, address, description, detail, source,
+                          f"{lat:.{COORDINATE_DIGITS}f}", f"{lon:.{COORDINATE_DIGITS}f}")
         self.stats[(source, category)] += 1
 
     def add_public_rows(self, tourists, villages):
@@ -169,7 +173,7 @@ class Catalog:
             self.add(code, "TOURIST_SPOT", row.get("TRRSRT_NM"),
                      row.get("RDNMADR") or row.get("LNMADR"),
                      row.get("TRRSRT_INTRCN") or "공식 관광지 데이터에 소개가 없습니다.",
-                     row.get("TRRSRT_SE") or "관광지", "DATA_GO:15021141")
+                     row.get("TRRSRT_SE") or "관광지", "DATA_GO:15021141", lat, lon)
         for row in villages:
             try:
                 lon = float(row.get("LONGITUDE", ""))
@@ -183,7 +187,7 @@ class Catalog:
             self.add(code, "ACTIVITY", row.get("EXPRN_VILAGE_NM"),
                      row.get("RDNMADR") or row.get("LNMADR"),
                      programs or "공식 체험마을 데이터에 프로그램 설명이 없습니다.",
-                     detail, "DATA_GO:15013113")
+                     detail, "DATA_GO:15013113", lat, lon)
 
 
 class OSMHandler(osmium.SimpleHandler):
@@ -212,7 +216,7 @@ class OSMHandler(osmium.SimpleHandler):
             number = tags.get("addr:housenumber", "")
             address = " ".join(part for part in (street, number) if part)
         description = tags.get("description:ko") or tags.get("description") or "OpenStreetMap 등록 정보"
-        self.catalog.add(code, category, name, address, description, detail, "OSM")
+        self.catalog.add(code, category, name, address, description, detail, "OSM", lat, lon)
 
     def node(self, node):
         if node.location.valid():

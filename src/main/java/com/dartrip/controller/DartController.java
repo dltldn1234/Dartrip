@@ -112,6 +112,9 @@ public final class DartController extends BorderPane {
     private final Map<String, Region> regionsByCode = new HashMap<>();
     private final JournalBar journalBar = new JournalBar(this::reopenRegion);
     private final Button favoriteButton = new Button();
+    /** 추천 장소 탭에 지금 보이는 장소. 탭을 다시 열 때 지도 핀을 되살리는 데 쓴다. */
+    private List<Place> shownPlaces = List.of();
+    private boolean courseTabActive;
     private DartState state = DartState.IDLE;
     private Region selectedRegion;
     private double landedSpin;
@@ -131,7 +134,7 @@ public final class DartController extends BorderPane {
         datasetSummary = summarizeDataset(regions);
         dartManager = new DartManager(regions);
         recommendationManager = new RecommendationManager(regions);
-        coursePanel = new CoursePanel(new TravelCourseManager(recommendationManager), this::openPlace);
+        coursePanel = new CoursePanel(new TravelCourseManager(recommendationManager), this::openPlace, mapView);
         buildLayout();
         throwButton.setOnAction(event -> throwDart());
         throwButton.setDisable(true);
@@ -414,6 +417,7 @@ public final class DartController extends BorderPane {
 
     /** 결과 영역: "추천 장소"와 "여행 코스"를 전환해 보여 준다. */
     private void showRecommendations() {
+        courseTabActive = false;
         Label countLabel = new Label();
         countLabel.getStyleClass().add("count-chip");
         VBox placesView = createPlacesView(countLabel);
@@ -439,7 +443,13 @@ public final class DartController extends BorderPane {
                 return;
             }
             boolean showCourse = newToggle == courseTab;
+            courseTabActive = showCourse;
             content.getChildren().setAll(showCourse ? coursePanel : placesView);
+            if (showCourse) {
+                coursePanel.showOnMap();
+            } else {
+                mapView.showPins(shownPlaces, false);
+            }
             countLabel.setManaged(!showCourse);
             countLabel.setVisible(!showCourse && !countLabel.getText().equals(EMPTY_COUNT));
             fadeUp(content, Duration.ZERO);
@@ -501,6 +511,10 @@ public final class DartController extends BorderPane {
         cards.getChildren().clear();
         List<Place> places = recommendationManager.recommend(
                 selectedRegion, category, style, RECOMMENDATION_LIMIT);
+        shownPlaces = places;
+        if (!courseTabActive) {
+            mapView.showPins(places, false);
+        }
         countLabel.setText(places.isEmpty() ? EMPTY_COUNT : places.size() + "곳");
         countLabel.setVisible(!places.isEmpty());
         if (places.isEmpty()) {
@@ -514,6 +528,7 @@ public final class DartController extends BorderPane {
         }
         for (int index = 0; index < places.size(); index++) {
             Node card = PlaceCardFactory.createCard(places.get(index), this::openPlace);
+            PlaceCardFactory.linkToPin(card, mapView, index);
             cards.getChildren().add(card);
             fadeUp(card, CARD_STAGGER.multiply(FIRST_CARD_SLOT + index));
         }

@@ -23,6 +23,16 @@ public final class KoreaMapProjection {
         return new Point(x, y);
     }
 
+    public static Point toGeographic(double normalizedX, double normalizedY) {
+        if (!Double.isFinite(normalizedX) || !Double.isFinite(normalizedY)
+                || normalizedX < 0 || normalizedX > 1 || normalizedY < 0 || normalizedY > 1) {
+            throw new IllegalArgumentException("좌표는 0.0~1.0 범위여야 합니다.");
+        }
+        double longitude = MIN_LONGITUDE + normalizedX * (MAX_LONGITUDE - MIN_LONGITUDE);
+        double latitude = MAX_LATITUDE - normalizedY * (MAX_LATITUDE - MIN_LATITUDE);
+        return new Point(longitude, latitude);
+    }
+
     public static double aspectRatio() {
         double longitudeSpan = MAX_LONGITUDE - MIN_LONGITUDE;
         double latitudeSpan = MAX_LATITUDE - MIN_LATITUDE;

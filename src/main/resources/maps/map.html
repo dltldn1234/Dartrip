@@ -45,9 +45,43 @@
         }
 
         .leaflet-control-attribution {
-            background: rgba(255, 255, 255, 0.85) !important;
-            border-radius: 999px 0 0 0;
-            padding: 0 8px !important;
+            background: rgba(255, 255, 255, 0.78) !important;
+            border-radius: 10px 0 0 0;
+            padding: 1px 8px !important;
+            font-size: 10px;
+            color: #6f7a75;
+        }
+        .leaflet-control-attribution a {
+            color: #4d5e57;
+        }
+        /* 확대 버튼: 앱의 둥근 흰 카드 스타일에 맞춘다. */
+        .leaflet-touch .leaflet-bar,
+        .leaflet-bar {
+            border: 0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 16px rgba(29, 43, 39, 0.16);
+        }
+        .leaflet-bar a,
+        .leaflet-touch .leaflet-bar a {
+            width: 34px;
+            height: 34px;
+            line-height: 34px;
+            color: #1d2b27;
+            font-weight: 600;
+            border-bottom: 1px solid #eef0ec;
+            transition: background-color 120ms ease, color 120ms ease;
+        }
+        .leaflet-bar a:hover {
+            background: #fff4f0;
+            color: #e0482a;
+        }
+        .leaflet-bar a.leaflet-disabled {
+            color: #c9cfcb;
+            background: #fff;
+        }
+        .leaflet-top.leaflet-left {
+            margin: 6px 0 0 6px;
         }
 
         /* 선택된 행정동: 경계선이 그려지듯 나타나고 안쪽이 서서히 채워진다. */
@@ -114,6 +148,11 @@
         }
     </style>
     <script>
+        // JavaFX WebView는 Retina(devicePixelRatio 2)에서 translate3d 합성 레이어를
+        // 왼쪽 위 1/4에만 그리는 문제가 있어, Leaflet이 2D transform만 쓰도록 한다.
+        window.L_DISABLE_3D = true;
+    </script>
+    <script>
         {{LEAFLET_JS}}
     </script>
 </head>
@@ -128,12 +167,17 @@
         scrollWheelZoom: true,
         preferCanvas: true,
         minZoom: 6,
-        maxZoom: 19
+        maxZoom: 19,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5
     });
+    // 전국 보기 범위: 모든 읍·면·동 중심점(경도 124.67~130.89)을 담되,
+    // 멀리 떨어진 독도 때문에 본토가 한쪽으로 치우치지 않도록 동쪽 끝을 울릉도 바로 너머로 둔다.
     const nationalBounds = L.latLngBounds(
-        [33.197577, 124.613617],
-        [38.624335, 131.862522]
+        [33.1, 124.55],
+        [38.62, 131.0]
     );
+    const NATIONAL_PADDING = [20, 20];
     const regionsByCode = new Map();
     let selectedLayer = null;
     let selectedMarker = null;
@@ -144,7 +188,7 @@
         attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>"
     }).addTo(map);
 
-    map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
+    fitCountry();
 
     window.setAdministrativeRegions = function (geoJsonText) {
         const data = JSON.parse(geoJsonText);
@@ -152,11 +196,30 @@
             const code = feature.properties.adm_cd2;
             regionsByCode.set(code, feature);
         });
-        map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
+        map.invalidateSize({ pan: false });
+        fitCountry();
         window.dartripMapReady = true;
         return data.features.length;
     };
 
+    function fitCountry() {
+        map.fitBounds(nationalBounds, { padding: NATIONAL_PADDING, animate: false });
+    }
+    // 창 크기가 바뀌면(지도 준비 전 포함) Leaflet이 새 크기로 타일을 다시 채우고,
+    // 선택된 지역이 없으면 대한민국이 가운데 오도록 다시 맞춘다.
+    function handleResize() {
+        map.invalidateSize({ pan: false });
+        if (!selectedMarker) {
+            fitCountry();
+        }
+    }
+    // WebView에서는 Java 쪽 크기 변경이 HTML 레이아웃에 늦게 반영되므로,
+    // 지도 요소의 실제 크기 변화를 직접 관찰해 다시 맞춘다.
+    if (window.ResizeObserver) {
+        new ResizeObserver(handleResize).observe(document.getElementById("map"));
+    } else {
+        window.addEventListener("resize", handleResize);
+    }
     window.targetForRegion = function (code, latitude, longitude) {
         const point = map.latLngToContainerPoint([latitude, longitude]);
         return point.x.toFixed(2) + "," + point.y.toFixed(2);
@@ -259,15 +322,13 @@
 
     window.resetCountryView = function (animate) {
         if (animate) {
-            map.flyToBounds(nationalBounds, { padding: [16, 16], duration: RESET_DURATION_SECONDS });
+            map.flyToBounds(nationalBounds, { padding: NATIONAL_PADDING, duration: RESET_DURATION_SECONDS });
         } else {
-            map.fitBounds(nationalBounds, { padding: [16, 16], animate: false });
+            fitCountry();
         }
     };
 
-    window.invalidateMapSize = function () {
-        map.invalidateSize({ pan: false });
-    };
+    window.invalidateMapSize = handleResize;
 })();
 </script>
 </body>

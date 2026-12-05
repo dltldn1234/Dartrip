@@ -36,6 +36,8 @@ public final class MapView extends Pane {
     private static final String LEAFLET_CSS_PATH = "/maps/leaflet/leaflet.css";
     private static final String LEAFLET_JS_PATH = "/maps/leaflet/leaflet.js";
     private static final String BOUNDARIES_PATH = "/data/korea-administrative-boundaries.geojson";
+    /** 읍·면·동 경계를 합친 전국 외곽선. 지도에서 대한민국 바깥을 가리는 데 쓴다. */
+    private static final String OUTLINE_PATH = "/data/korea-outline.geojson";
     private static final String APPLICATION_USER_AGENT =
             "Dartrip/0.1.0-SNAPSHOT";
     private static final double CORNER_RADIUS = 18;
@@ -116,6 +118,8 @@ public final class MapView extends Pane {
 
     private void initializeMap() {
         try {
+            webEngine.executeScript(
+                    "window.setCountryOutline(" + toJavaScriptString(readResource(OUTLINE_PATH)) + ")");
             String boundaries = readResource(BOUNDARIES_PATH);
             int featureCount = ((Number) webEngine.executeScript(
                     "window.setAdministrativeRegions(" + toJavaScriptString(boundaries) + ")")).intValue();

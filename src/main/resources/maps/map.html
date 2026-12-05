@@ -190,6 +190,50 @@
         attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap contributors</a>"
     }).addTo(map);
 
+    // 대한민국 바깥(바다·주변 국가)을 덮는 마스크. 타일 위, 선택 지역·마커 아래에 둔다.
+    const MASK_PANE = "countryMask";
+    const MASK_COLOR = "#cfe0e8";
+    const COASTLINE_COLOR = "#7c978d";
+    // 마스크가 세계 전체를 덮도록 하는 바깥 고리(위도는 웹 메르카토르 한계 안쪽).
+    const WORLD_RING = [[-85, -180], [85, -180], [85, 180], [-85, 180]];
+    // 지도를 끌어도 대한민국 주변을 크게 벗어나지 않게 하는 이동 범위.
+    const PAN_LIMIT = L.latLngBounds([31.0, 122.0], [40.6, 133.4]);
+    // 외곽선은 약 100m 단위로 단순화돼 있어, 이 배율부터는 마스크를 걷어 실제 해안선을 보여 준다.
+    const MASK_MAX_ZOOM = 10;
+    const maskPane = map.createPane(MASK_PANE);
+    maskPane.style.zIndex = 350;
+    maskPane.style.transition = "opacity 300ms ease";
+    const maskRenderer = L.canvas({ pane: MASK_PANE, padding: 1 });
+
+    function updateMaskVisibility() {
+        maskPane.style.opacity = map.getZoom() < MASK_MAX_ZOOM ? "1" : "0";
+    }
+    map.on("zoomend", updateMaskVisibility);
+
+    window.setCountryOutline = function (geoJsonText) {
+        const outline = JSON.parse(geoJsonText);
+        const holes = outline.geometry.coordinates.map(function (polygon) {
+            return polygon[0].map(function (point) {
+                return [point[1], point[0]];
+            });
+        });
+        L.polygon([WORLD_RING].concat(holes), {
+            renderer: maskRenderer,
+            stroke: false,
+            fillColor: MASK_COLOR,
+            fillOpacity: 1,
+            interactive: false
+        }).addTo(map);
+        L.geoJSON(outline, {
+            renderer: maskRenderer,
+            interactive: false,
+            style: { color: COASTLINE_COLOR, weight: 1.2, opacity: 0.9, fill: false }
+        }).addTo(map);
+        map.setMaxBounds(PAN_LIMIT);
+        map.options.maxBoundsViscosity = 0.9;
+        return holes.length;
+    };
+
     fitCountry();
 
     window.setAdministrativeRegions = function (geoJsonText) {

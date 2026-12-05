@@ -29,6 +29,33 @@ class RecommendationManagerTest {
     }
 
     @Test
+    void reordersPlacesWithinOneCategoryByTravelStyleKeywords() {
+        Region region = new Region("Test", 0.5, 0.5);
+        TouristSpot museum = new TouristSpot("A 전시관", "정보 없음", "demo", "박물관");
+        TouristSpot beach = new TouristSpot("B 해안", "정보 없음", "demo", "해변");
+        region.addPlace(museum);
+        region.addPlace(beach);
+        RecommendationManager manager = new RecommendationManager(List.of(region), new Random(4));
+
+        assertEquals(List.of(beach, museum), manager.recommend(region,
+                RecommendationManager.Category.TOURIST_SPOT, TravelStyle.HEALING, 5));
+        assertEquals(List.of(museum, beach), manager.recommend(region,
+                RecommendationManager.Category.TOURIST_SPOT, TravelStyle.SIGHTSEEING, 5));
+    }
+
+    @Test
+    void keywordBonusNeverOutranksTheStyleCategoryPriority() {
+        Region region = new Region("Test", 0.5, 0.5);
+        Cafe dessertCafe = new Cafe("A 카페", "정보 없음", "demo", "dessert");
+        Restaurant plainRestaurant = new Restaurant("B 식당", "정보 없음", "demo", "정보 없음");
+        region.addPlace(dessertCafe);
+        region.addPlace(plainRestaurant);
+        RecommendationManager manager = new RecommendationManager(List.of(region), new Random(4));
+
+        assertEquals(List.of(plainRestaurant, dessertCafe), manager.recommend(region, TravelStyle.FOOD));
+    }
+
+    @Test
     void ordersRandomRecommendationsUsingInjectedRandomGenerator() {
         Region region = new Region("Test", 0.5, 0.5);
         region.addPlace(new TouristSpot("Alpha", "정보 없음", "demo", "tourism"));

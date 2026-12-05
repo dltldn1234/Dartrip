@@ -24,7 +24,7 @@ class TravelCourseManagerTest {
         Region region = regionWithEveryCategory();
         TravelCourseManager manager = new TravelCourseManager(
                 new RecommendationManager(List.of(region)));
-        TravelPreference preference = preference(CourseDuration.DAY_TRIP, TravelStyle.FOOD);
+        TravelPreference preference = preference(CourseDuration.DAY_TRIP, TravelStyle.RANDOM);
 
         TravelCourse course = manager.generate(region, preference);
 
@@ -127,6 +127,65 @@ class TravelCourseManagerTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> manager.generate(unknown, preference(CourseDuration.HALF_DAY, TravelStyle.RANDOM)));
+    }
+
+    @Test
+    void buildsADifferentDayPlanForEachTravelStyle() {
+        Region region = regionWithSeveralPlacesPerCategory();
+        TravelCourseManager manager = new TravelCourseManager(new RecommendationManager(List.of(region)));
+
+        assertEquals(List.of(Cafe.class, Restaurant.class, Cafe.class, Restaurant.class),
+                stopTypes(manager.generate(region, preference(CourseDuration.DAY_TRIP, TravelStyle.FOOD))));
+        assertEquals(List.of(TouristSpot.class, Restaurant.class, TouristSpot.class, TouristSpot.class),
+                stopTypes(manager.generate(region,
+                        preference(CourseDuration.DAY_TRIP, TravelStyle.SIGHTSEEING))));
+        assertEquals(List.of(ActivitySpot.class, Restaurant.class, ActivitySpot.class, ActivitySpot.class),
+                stopTypes(manager.generate(region, preference(CourseDuration.DAY_TRIP, TravelStyle.ACTIVITY))));
+        assertEquals(List.of(TouristSpot.class, Restaurant.class, Cafe.class, TouristSpot.class),
+                stopTypes(manager.generate(region, preference(CourseDuration.DAY_TRIP, TravelStyle.HEALING))));
+    }
+
+    @Test
+    void halfDayUsesMorningAndAfternoonOfTheStylePlan() {
+        Region region = regionWithSeveralPlacesPerCategory();
+        TravelCourseManager manager = new TravelCourseManager(new RecommendationManager(List.of(region)));
+
+        TravelCourse course = manager.generate(region,
+                preference(CourseDuration.HALF_DAY, TravelStyle.ACTIVITY));
+
+        assertEquals(List.of(ActivitySpot.class, ActivitySpot.class), stopTypes(course));
+        assertEquals(List.of("오전", "오후"),
+                course.courseStops().stream().map(CourseStop::timeSlot).toList());
+    }
+
+    @Test
+    void prefersStyleMatchingPlacesWithinTheSameCategory() {
+        Region region = new Region("테스트 지역", 0.5, 0.5);
+        TouristSpot museum = new TouristSpot("가 박물관", "정보 없음", "설명 미등록", "박물관");
+        TouristSpot park = new TouristSpot("나 공원", "정보 없음", "설명 미등록", "공원");
+        region.addPlace(museum);
+        region.addPlace(park);
+        TravelCourseManager manager = new TravelCourseManager(new RecommendationManager(List.of(region)));
+
+        assertEquals(park, manager.generate(region,
+                preference(CourseDuration.HALF_DAY, TravelStyle.HEALING)).courseStops().getFirst().place());
+        assertEquals(museum, manager.generate(region,
+                preference(CourseDuration.HALF_DAY, TravelStyle.SIGHTSEEING)).courseStops().getFirst().place());
+    }
+
+    private static List<Class<?>> stopTypes(TravelCourse course) {
+        return course.courseStops().stream().<Class<?>>map(stop -> stop.place().getClass()).toList();
+    }
+
+    private static Region regionWithSeveralPlacesPerCategory() {
+        Region region = new Region("테스트 지역", 0.5, 0.5);
+        for (int index = 0; index < 3; index++) {
+            region.addPlace(new TouristSpot("명소 " + index, "정보 없음", "설명 미등록", "유형 미등록"));
+            region.addPlace(new Restaurant("식당 " + index, "정보 없음", "설명 미등록", "메뉴 미등록"));
+            region.addPlace(new Cafe("카페 " + index, "정보 없음", "설명 미등록", "특징 미등록"));
+            region.addPlace(new ActivitySpot("체험 " + index, "정보 없음", "설명 미등록", "종류 미등록"));
+        }
+        return region;
     }
 
     private static Region regionWithEveryCategory() {

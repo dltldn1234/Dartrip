@@ -10,6 +10,8 @@ import com.dartrip.model.TravelStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
@@ -33,6 +35,23 @@ public final class RecommendationManager {
             return label;
         }
     }
+
+    /** 유형 점수 한 단계가 키워드 가점보다 항상 크도록 곱하는 값. */
+    private static final int CATEGORY_WEIGHT = 10;
+    private static final int KEYWORD_BONUS = 1;
+    /**
+     * 같은 유형 안에서 스타일에 어울리는 장소를 앞세우는 키워드. 장소 상세(유형·메뉴 등)와
+     * 이름에서 찾으며, 한글 상세값과 OSM 영문 태그를 함께 둔다.
+     */
+    private static final Map<TravelStyle, List<String>> STYLE_KEYWORDS = Map.of(
+            TravelStyle.HEALING, List.of("공원", "정원", "수목원", "숲", "해변", "해수욕장", "봉우리",
+                    "호수", "계곡", "폭포", "전망", "온천", "휴양림", "피크닉", "tea", "dessert", "bakery"),
+            TravelStyle.FOOD, List.of("korean", "regional", "local", "seafood", "barbecue", "meat", "noodle",
+                    "시장", "맛집", "dessert", "cake", "bakery", "bread"),
+            TravelStyle.SIGHTSEEING, List.of("박물관", "미술관", "기념관", "유적", "고고학", "성곽", "명소",
+                    "관광지", "전망대", "테마파크", "예술작품", "궁궐", "사찰", "한옥"),
+            TravelStyle.ACTIVITY, List.of("체험", "스포츠", "수영장", "골프", "캠핑", "공연장", "영화관",
+                    "놀이", "테마파크", "레저", "볼링", "클라이밍", "서핑", "카트"));
 
     private final List<Region> regions;
     private final RandomGenerator random;
@@ -84,7 +103,17 @@ public final class RecommendationManager {
         }
     }
 
+    /** 유형 점수(가중) + 스타일 키워드 가점. 유형 우선순위는 키워드 가점으로 뒤집히지 않는다. */
     private int score(Place place, TravelStyle style) {
+        return categoryScore(place, style) * CATEGORY_WEIGHT + (matchesStyleKeyword(place, style) ? KEYWORD_BONUS : 0);
+    }
+
+    private boolean matchesStyleKeyword(Place place, TravelStyle style) {
+        String text = (place.getDetail() + " " + place.getName()).toLowerCase(Locale.ROOT);
+        return STYLE_KEYWORDS.getOrDefault(style, List.of()).stream().anyMatch(text::contains);
+    }
+
+    private int categoryScore(Place place, TravelStyle style) {
         return switch (style) {
             case HEALING -> place instanceof Cafe ? 3 : place instanceof TouristSpot ? 2 : 1;
             case FOOD -> place instanceof Restaurant ? 3 : place instanceof Cafe ? 2 : 1;

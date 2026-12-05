@@ -1,8 +1,12 @@
 package com.dartrip.service;
 
+import static com.dartrip.service.RecommendationManager.Category.ACTIVITY;
+import static com.dartrip.service.RecommendationManager.Category.CAFE;
+import static com.dartrip.service.RecommendationManager.Category.RESTAURANT;
+import static com.dartrip.service.RecommendationManager.Category.TOURIST_SPOT;
+
 import com.dartrip.model.ActivitySpot;
 import com.dartrip.model.Cafe;
-import com.dartrip.model.CourseDuration;
 import com.dartrip.model.CourseStop;
 import com.dartrip.model.Place;
 import com.dartrip.model.Region;
@@ -10,6 +14,7 @@ import com.dartrip.model.Restaurant;
 import com.dartrip.model.TouristSpot;
 import com.dartrip.model.TravelCourse;
 import com.dartrip.model.TravelPreference;
+import com.dartrip.model.TravelStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -18,6 +23,10 @@ import java.util.stream.Collectors;
 
 /** Builds category-balanced candidate schedules without estimating routes or costs. */
 public final class TravelCourseManager {
+    private static final int MORNING = 0;
+    private static final int LUNCH = 1;
+    private static final int AFTERNOON = 2;
+    private static final int EVENING = 3;
     private static final String UNKNOWN_DURATION = "체류 시간 정보 없음";
     private static final String COURSE_LIMITATIONS =
             "이동 시간·비용·인원 적합성은 검증되지 않았으며 일정에 포함하지 않습니다.";
@@ -51,7 +60,7 @@ public final class TravelCourseManager {
         List<Place> alternatives = candidates.stream()
                 .filter(place -> !previousPlaces.contains(place))
                 .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
-        int expectedStops = Math.min(slotsFor(preference.duration()).size(), candidates.size());
+        int expectedStops = Math.min(slotsFor(preference).size(), candidates.size());
         TravelCourse alternative = buildCourse(region, preference, alternatives, "");
         if (alternative.courseStops().size() < expectedStops) {
             return buildCourse(region, preference, candidates,
@@ -63,7 +72,7 @@ public final class TravelCourseManager {
     private TravelCourse buildCourse(Region region, TravelPreference preference,
             List<Place> sourceCandidates, String additionalNote) {
         List<Place> candidates = new ArrayList<>(sourceCandidates);
-        List<ScheduleSlot> slots = slotsFor(preference.duration());
+        List<ScheduleSlot> slots = slotsFor(preference);
         List<CourseStop> stops = new ArrayList<>();
         for (ScheduleSlot slot : slots) {
             Place place = takeMatching(candidates, slot.category());
@@ -82,23 +91,35 @@ public final class TravelCourseManager {
         return new TravelCourse(region, preference, stops, description);
     }
 
-    private List<ScheduleSlot> slotsFor(CourseDuration duration) {
-        return switch (duration) {
+    private List<ScheduleSlot> slotsFor(TravelPreference preference) {
+        List<RecommendationManager.Category> day = dayPlanFor(preference.travelStyle());
+        return switch (preference.duration()) {
             case HALF_DAY -> List.of(
-                    new ScheduleSlot(RecommendationManager.Category.TOURIST_SPOT, "오전"),
-                    new ScheduleSlot(RecommendationManager.Category.CAFE, "오후"));
+                    new ScheduleSlot(day.get(MORNING), "오전"),
+                    new ScheduleSlot(day.get(AFTERNOON), "오후"));
             case DAY_TRIP -> List.of(
-                    new ScheduleSlot(RecommendationManager.Category.TOURIST_SPOT, "오전"),
-                    new ScheduleSlot(RecommendationManager.Category.RESTAURANT, "점심"),
-                    new ScheduleSlot(RecommendationManager.Category.CAFE, "오후"),
-                    new ScheduleSlot(RecommendationManager.Category.ACTIVITY, "저녁"));
+                    new ScheduleSlot(day.get(MORNING), "오전"),
+                    new ScheduleSlot(day.get(LUNCH), "점심"),
+                    new ScheduleSlot(day.get(AFTERNOON), "오후"),
+                    new ScheduleSlot(day.get(EVENING), "저녁"));
             case TWO_DAYS -> List.of(
-                    new ScheduleSlot(RecommendationManager.Category.TOURIST_SPOT, "DAY 1 · 오전"),
-                    new ScheduleSlot(RecommendationManager.Category.RESTAURANT, "DAY 1 · 점심"),
-                    new ScheduleSlot(RecommendationManager.Category.CAFE, "DAY 1 · 오후"),
-                    new ScheduleSlot(RecommendationManager.Category.ACTIVITY, "DAY 1 · 저녁"),
-                    new ScheduleSlot(RecommendationManager.Category.TOURIST_SPOT, "DAY 2 · 오전"),
-                    new ScheduleSlot(RecommendationManager.Category.RESTAURANT, "DAY 2 · 점심"));
+                    new ScheduleSlot(day.get(MORNING), "DAY 1 · 오전"),
+                    new ScheduleSlot(day.get(LUNCH), "DAY 1 · 점심"),
+                    new ScheduleSlot(day.get(AFTERNOON), "DAY 1 · 오후"),
+                    new ScheduleSlot(day.get(EVENING), "DAY 1 · 저녁"),
+                    new ScheduleSlot(day.get(MORNING), "DAY 2 · 오전"),
+                    new ScheduleSlot(day.get(LUNCH), "DAY 2 · 점심"));
+        };
+    }
+
+    /** 스타일별 하루 일정(오전·점심·오후·저녁)에 배치할 장소 유형. */
+    private static List<RecommendationManager.Category> dayPlanFor(TravelStyle style) {
+        return switch (style) {
+            case HEALING -> List.of(TOURIST_SPOT, RESTAURANT, CAFE, TOURIST_SPOT);
+            case FOOD -> List.of(CAFE, RESTAURANT, CAFE, RESTAURANT);
+            case SIGHTSEEING -> List.of(TOURIST_SPOT, RESTAURANT, TOURIST_SPOT, TOURIST_SPOT);
+            case ACTIVITY -> List.of(ACTIVITY, RESTAURANT, ACTIVITY, ACTIVITY);
+            case RANDOM -> List.of(TOURIST_SPOT, RESTAURANT, CAFE, ACTIVITY);
         };
     }
 

@@ -16,7 +16,7 @@ public final class MainApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        Scene scene = new Scene(new DartController(), INITIAL_WIDTH, INITIAL_HEIGHT);
+        Scene scene = new Scene(new DartController(getHostServices()::showDocument), INITIAL_WIDTH, INITIAL_HEIGHT);
         scene.getStylesheets().add(Objects.requireNonNull(
                 MainApp.class.getResource("/styles/application.css"),
                 "필수 스타일 파일 /styles/application.css를 찾을 수 없습니다.").toExternalForm());

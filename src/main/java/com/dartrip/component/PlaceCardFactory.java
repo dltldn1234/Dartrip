@@ -4,12 +4,18 @@ import com.dartrip.model.Place;
 import com.dartrip.util.PlaceDetailFormatter;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javafx.animation.Interpolator;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
@@ -24,12 +30,16 @@ public final class PlaceCardFactory {
             "놀거리", "badge-activity");
     private static final Duration HOVER = Duration.millis(140);
     private static final double HOVER_SCALE = 1.03;
+    private static final String OPEN_HINT = "지도에서 보기 ↗";
 
     private PlaceCardFactory() {
     }
 
-    /** 유형 배지와 한글 상세 → 이름 → (있을 때만) 설명·주소 순서의 장소 카드. */
-    public static VBox createCard(Place place) {
+    /**
+     * 유형 배지와 한글 상세 → 이름 → (있을 때만) 설명·주소 순서의 장소 카드.
+     * 카드를 누르거나 포커스 후 Enter를 누르면 {@code onOpen}이 호출된다.
+     */
+    public static VBox createCard(Place place, Consumer<Place> onOpen) {
         HBox meta = new HBox(8, createBadge(place));
         meta.setAlignment(Pos.CENTER_LEFT);
         PlaceDetailFormatter.formatDetail(place.getDetail()).ifPresent(detail -> {
@@ -37,6 +47,12 @@ public final class PlaceCardFactory {
             detailLabel.getStyleClass().add("place-meta");
             meta.getChildren().add(detailLabel);
         });
+        Pane metaSpacer = new Pane();
+        HBox.setHgrow(metaSpacer, Priority.ALWAYS);
+        Label openHint = new Label(OPEN_HINT);
+        openHint.getStyleClass().add("place-open-hint");
+        openHint.setMinWidth(Label.USE_PREF_SIZE);
+        meta.getChildren().addAll(metaSpacer, openHint);
         Label placeName = new Label(place.getName());
         placeName.getStyleClass().add("place-title");
         VBox card = new VBox(6, meta, placeName);
@@ -44,6 +60,7 @@ public final class PlaceCardFactory {
         addOptionalLine(card, PlaceDetailFormatter.meaningfulText(place.getAddress()), "place-address");
         card.getStyleClass().add("place-card");
         addHoverLift(card);
+        makeOpenable(card, () -> onOpen.accept(place));
         return card;
     }
 
@@ -64,6 +81,22 @@ public final class PlaceCardFactory {
             lift.setToX(scale);
             lift.setToY(scale);
             lift.playFromStart();
+        });
+    }
+
+    private static void makeOpenable(Node card, Runnable open) {
+        card.setCursor(Cursor.HAND);
+        card.setFocusTraversable(true);
+        card.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY) {
+                open.run();
+            }
+        });
+        card.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                open.run();
+                event.consume();
+            }
         });
     }
 

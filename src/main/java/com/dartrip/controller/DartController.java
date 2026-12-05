@@ -12,11 +12,14 @@ import com.dartrip.service.DartManager;
 import com.dartrip.service.RecommendationManager;
 import com.dartrip.service.TravelCourseManager;
 import com.dartrip.util.DartFlightPath;
+import com.dartrip.util.MapSearchLink;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Consumer;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -95,21 +98,24 @@ public final class DartController extends BorderPane {
     private final VBox recommendationSection = new VBox(14);
     private final CoursePanel coursePanel;
     private final String datasetSummary;
+    private final Consumer<String> linkOpener;
     private DartState state = DartState.IDLE;
     private Region selectedRegion;
     private double landedSpin;
     private Animation activeAnimation;
 
-    public DartController() {
-        this(RegionRepository.defaultRegions());
+    /** @param linkOpener 외부 링크(지도 검색 등)를 기본 브라우저로 여는 동작 */
+    public DartController(Consumer<String> linkOpener) {
+        this(RegionRepository.defaultRegions(), linkOpener);
     }
 
-    public DartController(List<Region> regions) {
+    public DartController(List<Region> regions, Consumer<String> linkOpener) {
+        this.linkOpener = Objects.requireNonNull(linkOpener, "linkOpener");
         PlaceRepository.populate(regions);
         datasetSummary = summarizeDataset(regions);
         dartManager = new DartManager(regions);
         recommendationManager = new RecommendationManager(regions);
-        coursePanel = new CoursePanel(new TravelCourseManager(recommendationManager));
+        coursePanel = new CoursePanel(new TravelCourseManager(recommendationManager), this::openPlace);
         buildLayout();
         throwButton.setOnAction(event -> throwDart());
         throwButton.setDisable(true);
@@ -416,9 +422,16 @@ public final class DartController extends BorderPane {
             return;
         }
         for (int index = 0; index < places.size(); index++) {
-            Node card = PlaceCardFactory.createCard(places.get(index));
+            Node card = PlaceCardFactory.createCard(places.get(index), this::openPlace);
             cards.getChildren().add(card);
             fadeUp(card, CARD_STAGGER.multiply(FIRST_CARD_SLOT + index));
+        }
+    }
+
+    /** 같은 이름의 장소가 많으므로 꽂힌 시·군·구 이름과 함께 카카오맵에서 검색한다. */
+    private void openPlace(Place place) {
+        if (selectedRegion != null) {
+            linkOpener.accept(MapSearchLink.kakaoMap(selectedRegion.getParentName(), place.getName()));
         }
     }
 
